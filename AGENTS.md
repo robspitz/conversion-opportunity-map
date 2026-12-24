@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Growth Leak project rules
+
+- All calculations live in `src/engine/` as pure, framework-free TypeScript (no React, no DOM), covered by `src/test/engine.test.ts`. Why: the maths is the product and must be testable on its own.
+- Engine code keeps full precision and returns `null` for anything undefined; rounding happens only in `src/engine/format.ts`. Why: display rounding must never leak into results, and the UI must never show NaN or Infinity.
+- Several changes at once go through a single `runScenario` call; never add individual opportunities together. Why: stages multiply, so sums double-count.
+- Site-wide URLs live together in `src/config.ts`; editable content (sample data, later experiments and copy tables) lives in `src/data/`, separate from interface code.
+- No backend: everything runs in the browser and entered figures are never sent anywhere.
