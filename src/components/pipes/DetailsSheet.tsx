@@ -16,6 +16,7 @@ import {
 import { LeakAdvice } from "@/components/fix/LeakAdvice";
 import { LEAK_TYPE_LABELS } from "@/data/causes";
 import {
+  formatBasisMoney,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -25,6 +26,7 @@ import {
   type CurrencySymbol,
   type FunnelInput,
 } from "@/engine";
+import { scenarioValue } from "@/engine/basis";
 import type { Patches } from "@/engine/patch";
 
 import type { DetailTarget } from "./PipeSystem";
@@ -152,8 +154,8 @@ function TargetControl({
         {title}
       </Label>
       <p className="text-xs text-muted-foreground">
-        Your own target, as a percentage - the best you've hit, or are aiming for. Today:{" "}
-        {formatPercent(current)}.
+        The best month you've had, as a percentage - a memory, not a guess. Patches test fixes
+        against it and never move it. Today: {formatPercent(current)}.
       </p>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Button
@@ -280,7 +282,7 @@ export function DetailsSheet({
         {step.rateDefined ? (
           <TargetControl
             id={`target-step-${step.index}`}
-            title="What would good look like?"
+            title="Your best month at this step"
             current={step.rate}
             target={step.target}
             onSet={(rate) => onSetTarget(step.index, rate)}
@@ -293,7 +295,14 @@ export function DetailsSheet({
         ) : step.isLeak && step.opportunity ? (
           <section className="space-y-2">
             <h3 className="font-display text-base font-semibold">Money at stake</h3>
-            <LeakBadge>Leak: {money(step.opportunity.monthlyUplift)} a month</LeakBadge>
+            <LeakBadge>
+              Leak:{" "}
+              {formatBasisMoney(
+                scenarioValue(base.rankBasis, step.opportunity),
+                currency,
+                base.rankBasis,
+              )}
+            </LeakBadge>
             <dl>
               <Row
                 label="Extra customers a month"
@@ -361,7 +370,7 @@ export function DetailsSheet({
         {input.retention !== null ? (
           <TargetControl
             id="target-retention"
-            title="What would good retention look like?"
+            title="Your best month for retention"
             current={input.retention}
             target={input.retentionTarget}
             onSet={onSetRetentionTarget}
@@ -378,8 +387,8 @@ export function DetailsSheet({
             <h3 className="font-display text-base font-semibold">Money at stake</h3>
             <LeakBadge>Retention leak: {money(value)} over 12 months</LeakBadge>
             <p className="text-xs text-muted-foreground">
-              Retention has no monthly uplift, so the tank's spray is sized on a twelfth of this
-              figure.
+              Retention keeps customers you already win, so its value shows over 12 months - the
+              same basis as the ranking and the spray.
             </p>
             <PatchNumber
               id="patch-retention"

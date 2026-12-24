@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 
 import { DiagnosisView } from "@/components/DiagnosisView";
+import { Results } from "@/components/engine/Results";
 import { JourneyHeader } from "@/components/journey-header";
 import { ShareCard, cardModel } from "@/components/share/ShareCard";
 import { Button } from "@/components/ui/button";
@@ -14,26 +15,49 @@ import {
 } from "@/components/ui/table";
 import { LEAK_TYPE_LABELS } from "@/data/causes";
 import { DIAGNOSIS_COPY } from "@/data/diagnosis";
-import { analyse, formatPercent } from "@/engine";
+import { analyse, formatPercent, formatPrice, type CurrencySymbol } from "@/engine";
+import { prioritise } from "@/engine/priority";
 import { diagnose } from "@/engine/diagnosis";
-import { shareFacts, sharedInput, type SharedFunnel } from "@/journey/share";
+import {
+  shareFacts,
+  sharedInput,
+  toShared,
+  type SharedFunnel,
+  type TeamShare,
+} from "@/journey/share";
 
-/** What someone sees when they open a share link: percentages only. */
-export function SharedDiagnosis({ shared, onExit }: { shared: SharedFunnel; onExit: () => void }) {
+/** What someone sees when they open a share link: percentages only, unless it is a team link. */
+export type SharedView =
+  | { kind: "public"; shared: SharedFunnel }
+  | { kind: "team"; team: TeamShare };
+
+export function SharedDiagnosis({ view, onExit }: { view: SharedView; onExit: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const input = useMemo(() => sharedInput(shared), [shared]);
+  const team = view.kind === "team" ? view.team : null;
+  const shared = useMemo(
+    () => (view.kind === "team" ? toShared(view.team.input, view.team.currency) : view.shared),
+    [view],
+  );
+  // A public link has percentages only, so it runs on a stand-in funnel. A team link has the real one.
+  const input = useMemo(() => team?.input ?? sharedInput(shared), [team, shared]);
+  const priorities = useMemo(() => (team ? prioritise(analyse(input)) : []), [team, input]);
   const analysis = useMemo(() => analyse(input), [input]);
   const model = useMemo(() => {
     const diagnosis = diagnose(analysis);
     const copy = DIAGNOSIS_COPY[diagnosis.id];
     return cardModel(
       analysis,
-      shareFacts(analysis, { title: copy.title, line: copy.line(null) }, diagnosis.topLeak, {
-        includeRevenue: false,
-        currency: shared.currency,
-      }),
+      shareFacts(
+        analysis,
+        {
+          title: copy.title,
+          line: copy.line(team ? formatPrice(input.revenuePerCustomer, shared.currency) : null),
+        },
+        diagnosis.topLeak,
+        { includeRevenue: team !== null, currency: shared.currency },
+      ),
     );
-  }, [analysis, shared.currency]);
+  }, [analysis, input, team, shared.currency]);
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 pt-5 sm:px-6">
@@ -43,8 +67,9 @@ export function SharedDiagnosis({ shared, onExit }: { shared: SharedFunnel; onEx
         </Button>
       </JourneyHeader>
       <p className="mt-6 max-w-3xl border-l-4 border-brass pl-3 text-sm">
-        Someone shared this diagnosis with you. It shows percentages only - no user counts, revenue
-        or spend were shared.
+        {team
+          ? "A teammate sent you this diagnosis. It includes their real figures, which travelled inside the link itself - nothing was uploaded. Treat the link as confidential."
+          : "Someone shared this diagnosis with you. It shows percentages only - no user counts, revenue or spend were shared."}
       </p>
 
       <div className="mt-6">
@@ -52,8 +77,8 @@ export function SharedDiagnosis({ shared, onExit }: { shared: SharedFunnel; onEx
           analysis={analysis}
           input={input}
           currency={shared.currency}
-          percentOnly
-          priorities={[]}
+          percentOnly={team === null}
+          priorities={priorities}
         />
       </div>
 
@@ -101,6 +126,15 @@ export function SharedDiagnosis({ shared, onExit }: { shared: SharedFunnel; onEx
           </TableBody>
         </Table>
       </section>
+
+      {team ? (
+        <section aria-labelledby="team-figures" className="mt-10">
+          <h2 id="team-figures" className="mb-3 font-display text-2xl font-semibold">
+            All the figures
+          </h2>
+          <Results input={team.input} analysis={analysis} currency={shared.currency as CurrencySymbol} />
+        </section>
+      ) : null}
 
       <div className="mt-10 max-w-3xl">
         <p className="font-display text-2xl font-semibold">Where's your growth disappearing?</p>

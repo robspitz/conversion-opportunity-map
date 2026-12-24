@@ -19,6 +19,8 @@ import {
 import { diagnose } from "@/engine/diagnosis";
 import { partGapScenario, partRetentionGapScenario, testPlan } from "@/engine/experiment";
 import { leakKey, type Priority } from "@/engine/priority";
+import { rankingSensitivity } from "@/engine/sensitivity";
+import { rankingLine } from "@/journey/ranking-line";
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -44,7 +46,7 @@ export function DiagnosisView({
   input: FunnelInput;
   currency: string;
   percentOnly: boolean;
-  /** In priority order. Leave empty to list actions by value instead. */
+  /** In value order, with a category and reason each. Leave empty to list actions without them. */
   priorities: Priority[];
 }) {
   const diagnosis = diagnose(analysis);
@@ -53,7 +55,7 @@ export function DiagnosisView({
   const money = (value: number | null | undefined) => formatMoney(value, currency);
   const byKey = new Map(analysis.leaks.map((leak) => [leakKey(leak), leak]));
 
-  // Top three actions: by priority score when we have one, otherwise by value.
+  // Top three actions, most valuable first.
   const actions: { leak: Leak; priority: Priority | null }[] = (
     priorities.length > 0
       ? priorities.flatMap((priority) => {
@@ -79,6 +81,7 @@ export function DiagnosisView({
   const plan =
     percentOnly || !firstStep ? null : testPlan(firstStep.rate, firstStep.target, firstStep.usersIn);
 
+  const ranking = rankingLine(rankingSensitivity(input, analysis), !percentOnly);
   const share = top?.traffic?.share ?? null;
   const basis = analysis.rankBasis === "twelve-month" ? "12-month value" : "monthly uplift";
 
@@ -151,6 +154,11 @@ export function DiagnosisView({
               Leaks are ranked by {basis}
               {percentOnly ? ", compared as shares because no money was shared" : ""}.
             </p>
+            {ranking ? (
+              <p className="mt-1 text-sm" data-testid="diagnosis-ranking">
+                How solid is that? {ranking}
+              </p>
+            ) : null}
           </>
         ) : diagnosis.id === "unsolved" ? (
           <p>

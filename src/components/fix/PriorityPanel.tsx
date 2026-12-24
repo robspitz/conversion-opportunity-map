@@ -1,14 +1,10 @@
 import {
-  CONFIDENCE_SCORES,
-  SPEED_SCORES,
   type Confidence,
-  type FactorId,
   type FixSettings,
   type Priority,
   type PriorityCategory,
   type Speed,
 } from "@/engine/priority";
-import { formatNumber, formatPercent } from "@/engine";
 import { cn } from "@/lib/utils";
 
 export const CATEGORY_LABELS: Record<PriorityCategory, string> = {
@@ -25,13 +21,7 @@ const CATEGORY_NOTES: Record<PriorityCategory, string> = {
   "longer-term": "Worth doing, but not the first thing.",
 };
 
-const FACTOR_LABELS: Record<FactorId, string> = {
-  impact: "Financial impact",
-  confidence: "Confidence in the cause",
-  ease: "Ease",
-  speed: "Speed",
-  dataQuality: "Data quality",
-};
+const DATA_LABELS: Record<number, string> = { 5: "solid", 3: "fair", 1: "thin" };
 
 const CONFIDENCE_OPTIONS: { value: Confidence; label: string }[] = [
   { value: "guess", label: "A guess" },
@@ -137,36 +127,11 @@ export function PriorityPanel({
         />
       </div>
 
-      <details className="mt-3 text-sm">
-        <summary className="cursor-pointer">
-          Priority score: {formatNumber(priority.score)} out of 100 - see how it's worked out
-        </summary>
-        <table className="mt-2 w-full text-left">
-          <thead className="text-xs text-muted-foreground">
-            <tr>
-              <th className="py-1 font-normal">Factor</th>
-              <th className="py-1 text-right font-normal">Weight</th>
-              <th className="py-1 text-right font-normal">Score out of 5</th>
-            </tr>
-          </thead>
-          <tbody>
-            {priority.factors.map((factor) => (
-              <tr key={factor.id} className="border-t border-border">
-                <td className="py-1">{FACTOR_LABELS[factor.id]}</td>
-                <td className="py-1 text-right">{formatPercent(factor.weight, 0)}</td>
-                <td className="py-1 text-right">{formatNumber(factor.score, 1)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="mt-2 text-xs text-muted-foreground">
-          Impact compares this leak with your largest. Ease is 6 minus the effort points. Confidence
-          scores {CONFIDENCE_SCORES.guess}, {CONFIDENCE_SCORES.some} or {CONFIDENCE_SCORES.proven},
-          and speed {SPEED_SCORES.fast}, {SPEED_SCORES.medium} or {SPEED_SCORES.slow}. Data quality
-          is a rule of thumb: 5 with at least 1,000 users entering the step and 100 converting, 3
-          with at least 100 and 10, otherwise 1.
-        </p>
-      </details>
+      <p className="mt-3 text-xs text-muted-foreground">
+        Data behind this step: {DATA_LABELS[priority.dataQuality] ?? "thin"}. A rule of thumb - solid
+        with at least 1,000 users entering and 100 converting, fair with at least 100 and 10, thin
+        otherwise. Thin data or a guessed cause means investigate first.
+      </p>
     </section>
   );
 }

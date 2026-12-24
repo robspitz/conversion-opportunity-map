@@ -273,11 +273,12 @@ export function QuickDiagnosis({ workspace }: { workspace: Workspace }) {
           {step === 6 ? (
             <>
               <h1 className="font-display text-3xl font-bold leading-tight">
-                What's the best conversion rate you've hit, or are aiming for, at each step?
+                Think of the best month you've had. What did each step convert at?
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Optional. These are your own targets, not industry averages. Skip this and you can
-                set them on the pipes instead.
+                A memory, not a guess: the best rate you've actually achieved at each step. We use
+                it as your target, so your biggest leak is the step furthest from what you've already
+                proved possible. Not sure? Skip it and add it later in Your numbers.
               </p>
               {[
                 { label: `${first.name} to ${second.name}`, id: "quick-target-1" },
@@ -285,7 +286,7 @@ export function QuickDiagnosis({ workspace }: { workspace: Workspace }) {
               ].map((row, index) => (
                 <div key={row.id} className="mt-5">
                   <Label htmlFor={row.id}>
-                    {row.label} - target %{" "}
+                    {row.label} - best month %{" "}
                     <span className="font-normal text-muted-foreground">
                       (today: {formatPercent(rates[index])})
                     </span>

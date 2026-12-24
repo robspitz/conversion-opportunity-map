@@ -1,6 +1,10 @@
-// Priority scores: which leak to work on first, and why, in plain English.
+// Which leak to work on first, and why, in plain English.
 // Pure and framework-free. Confidence, effort and speed are the user's own calls.
+// There is no weighted score: leaks keep their value order, and the sprint game does the prioritising.
+import { leakValue } from "./basis";
 import type { Analysis, Leak } from "./types";
+
+export { leakValue };
 
 export type Confidence = "guess" | "some" | "proven";
 export type Speed = "fast" | "medium" | "slow";
@@ -14,30 +18,16 @@ export interface FixSettings {
 
 export const DEFAULT_FIX_SETTINGS: FixSettings = { effort: 3, confidence: "some", speed: "medium" };
 
-export const CONFIDENCE_SCORES: Record<Confidence, number> = { guess: 1, some: 3, proven: 5 };
-export const SPEED_SCORES: Record<Speed, number> = { fast: 5, medium: 3, slow: 1 };
-
-export const WEIGHTS = { impact: 0.4, confidence: 0.2, ease: 0.2, speed: 0.1, dataQuality: 0.1 } as const;
-export type FactorId = keyof typeof WEIGHTS;
-
 export type PriorityCategory = "investigate" | "quick-win" | "high-impact" | "longer-term";
-
-export interface PriorityFactor {
-  id: FactorId;
-  weight: number;
-  /** 1 to 5, full precision. */
-  score: number;
-}
 
 export interface Priority {
   leakKey: string;
   /** The figure leaks are ranked on: 12-month value when retention is known, otherwise monthly uplift. */
   value: number;
-  factors: PriorityFactor[];
-  /** Out of 100, full precision. */
-  score: number;
+  /** A rule of thumb: 5 solid, 3 fair, 1 thin. */
+  dataQuality: number;
   category: PriorityCategory;
-  /** 1 is the first thing to work on. */
+  /** The leak's place by value. 1 is the most valuable. */
   rank: number;
   reason: string;
 }
@@ -62,11 +52,6 @@ export function dataQualityScore(usersIn: number, usersOut: number): number {
   if (usersIn >= 1000 && usersOut >= 100) return 5;
   if (usersIn >= 100 && usersOut >= 10) return 3;
   return 1;
-}
-
-/** The figure a leak is ranked on. */
-export function leakValue(analysis: Analysis, leak: Leak): number {
-  return analysis.rankBasis === "twelve-month" ? leak.twelveMonthValue : (leak.monthlyUplift ?? 0);
 }
 
 const ORDINALS = ["first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth"];
@@ -96,12 +81,12 @@ function reasonFor(rank: number, share: number, settings: FixSettings, dataQuali
   if (strengths && weaknesses) return `${lead} because ${strengths}, even though ${weaknesses}.`;
   if (strengths) return `${lead} because ${strengths}.`;
   if (weaknesses) return `${lead} because ${weaknesses}.`;
-  return `${lead} with a middling score on every factor.`;
+  return `${lead} by value, with nothing else to set it apart.`;
 }
 
 /**
- * Scores every leak. Returns nothing until every step has a target,
- * because ranking with a target missing would be a guess.
+ * A category and a plain-English reason for every leak, in value order.
+ * Returns nothing until every step has a target, because ranking with a target missing would be a guess.
  */
 export function prioritise(
   analysis: Analysis,
@@ -110,7 +95,7 @@ export function prioritise(
   if (!analysis.ranked || analysis.leaks.length === 0) return [];
   const largest = Math.max(...analysis.leaks.map((leak) => leakValue(analysis, leak)));
 
-  const scored = analysis.leaks.map((leak) => {
+  return analysis.leaks.map((leak, index) => {
     const key = leakKey(leak);
     const own = settingsFor(settings, key);
     const value = leakValue(analysis, leak);
@@ -120,22 +105,10 @@ export function prioritise(
     const dataQuality = step
       ? dataQualityScore(step.usersIn, step.usersOut)
       : dataQualityScore(analysis.customers, analysis.customers * leak.currentRate);
-    const confidence = CONFIDENCE_SCORES[own.confidence];
-    const speed = SPEED_SCORES[own.speed];
-
-    const factors: PriorityFactor[] = [
-      { id: "impact", weight: WEIGHTS.impact, score: 1 + 4 * share },
-      { id: "confidence", weight: WEIGHTS.confidence, score: confidence },
-      { id: "ease", weight: WEIGHTS.ease, score: 6 - own.effort },
-      { id: "speed", weight: WEIGHTS.speed, score: speed },
-      { id: "dataQuality", weight: WEIGHTS.dataQuality, score: dataQuality },
-    ];
-    // Each factor is 1 to 5, so the weighted total is 1 to 5. Out of 5 becomes out of 100.
-    const weighted = factors.reduce((total, factor) => total + factor.score * factor.weight, 0);
 
     // The first category that applies.
     const category: PriorityCategory =
-      confidence === 1 || dataQuality === 1
+      own.confidence === "guess" || dataQuality === 1
         ? "investigate"
         : own.effort <= 2 && own.speed === "fast"
           ? "quick-win"
@@ -143,17 +116,14 @@ export function prioritise(
             ? "high-impact"
             : "longer-term";
 
-    return { leakKey: key, value, share, own, dataQuality, factors, score: weighted * 20, category };
+    const rank = leak.rank ?? index + 1;
+    return {
+      leakKey: key,
+      value,
+      dataQuality,
+      category,
+      rank,
+      reason: reasonFor(rank, share, own, dataQuality),
+    };
   });
-
-  scored.sort((a, b) => b.score - a.score || b.value - a.value);
-  return scored.map((item, index) => ({
-    leakKey: item.leakKey,
-    value: item.value,
-    factors: item.factors,
-    score: item.score,
-    category: item.category,
-    rank: index + 1,
-    reason: reasonFor(index + 1, item.share, item.own, item.dataQuality),
-  }));
 }

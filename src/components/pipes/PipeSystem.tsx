@@ -2,6 +2,7 @@ import { Check, Droplets } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  formatBasisMoney,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -9,6 +10,7 @@ import {
   type CurrencySymbol,
   type FunnelInput,
 } from "@/engine";
+import { leakValue, scenarioValue } from "@/engine/basis";
 import type { Patches } from "@/engine/patch";
 
 import { buildLayout, pipeOutline, rectAC, toXY, type PipeLayout } from "./layout";
@@ -33,7 +35,7 @@ interface LeakView {
   target: number;
   /** Money still leaking each month. */
   remaining: number;
-  /** Spray size, from money lost each month. */
+  /** Spray size, from money lost on the ranking basis. */
   scale: number;
   emitter: SprayEmitter | null;
 }
@@ -107,7 +109,6 @@ export function PipeSystem({
   currency,
   onPatchStep,
   onPatchRetention,
-  onSetTarget,
   onOpen,
 }: {
   input: FunnelInput;
@@ -119,8 +120,6 @@ export function PipeSystem({
   currency: CurrencySymbol;
   onPatchStep: (index: number, rate: number) => void;
   onPatchRetention: (rate: number) => void;
-  /** The user's own target for a step. Null removes it. */
-  onSetTarget: (index: number, rate: number | null) => void;
   onOpen: (target: DetailTarget) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -129,17 +128,6 @@ export function PipeSystem({
   const [width, setWidth] = useState<number | null>(null);
   const [reduced, setReduced] = useState(false);
   const [landed, setLanded] = useState<Record<string, number>>({});
-  // The step whose target is being set right now, so its control stays put mid-drag.
-  const [settingTarget, setSettingTarget] = useState<number | null>(null);
-  const targetMode = (index: number) => {
-    const step = base.steps[index];
-    return (
-      step !== undefined &&
-      step.rateDefined &&
-      step.rate < 1 &&
-      (step.target === null || settingTarget === index)
-    );
-  };
 
   useEffect(() => {
     const element = holder.current;
@@ -162,9 +150,11 @@ export function PipeSystem({
 
   const layout = useMemo(() => (width ? buildLayout(width, live) : null), [width, live]);
 
-  // Spray is sized against the largest leak today, always on monthly money lost.
+  // Spray is sized against the largest leak today, on the same basis as the ranking:
+  // 12-month value when retention is known, monthly uplift otherwise.
+  const basis = base.rankBasis;
   const largest = useMemo(
-    () => Math.max(0, ...base.steps.map((step) => step.opportunity?.monthlyUplift ?? 0)),
+    () => Math.max(0, ...base.leaks.map((leak) => leakValue(base, leak))),
     [base],
   );
 
@@ -176,7 +166,8 @@ export function PipeSystem({
       if (!unit || !step.isLeak || step.target === null) return null;
       const rate = patches.rates[index] ?? step.rate;
       const fraction = clamp((rate - step.rate) / (step.target - step.rate), 0, 1);
-      const remaining = live.steps[index]?.opportunity?.monthlyUplift ?? 0;
+      const fix = live.steps[index]?.opportunity;
+      const remaining = fix ? scenarioValue(basis, fix) : 0;
       const stillLeaking = live.steps[index]?.isLeak ?? false;
       const scale = stillLeaking ? clamp(largest > 0 ? remaining / largest : 0.4, 0.14, 1.25) : 0;
       const cover = unit.crack0 + fraction * (unit.crack1 - unit.crack0);
@@ -194,7 +185,7 @@ export function PipeSystem({
           : null,
       };
     });
-  }, [layout, base, live, patches, largest]);
+  }, [layout, base, live, patches, largest, basis]);
 
   const retentionLeak = useMemo<LeakView | null>(() => {
     if (!layout || input.retention === null || input.retentionTarget === null) return null;
@@ -206,9 +197,8 @@ export function PipeSystem({
       1,
     );
     const remaining = live.retentionOpportunity ?? 0;
-    // Retention has no monthly uplift, so the tank's spray uses a twelfth of its 12-month value.
-    const scale =
-      remaining > 0 ? clamp(largest > 0 ? remaining / 12 / largest : 0.4, 0.14, 1.25) : 0;
+    // Retention is only a leak when it is known, and then everything is on 12-month value.
+    const scale = remaining > 0 ? clamp(largest > 0 ? remaining / largest : 0.4, 0.14, 1.25) : 0;
     const { x0, x1, y } = layout.tankCrack;
     return {
       fraction,
@@ -643,7 +633,7 @@ export function PipeSystem({
                 </span>
               </span>
 
-              {targetMode(unit.index) ? (
+              {today.target === null && today.rateDefined ? (
                 <span
                   className="absolute block text-sm leading-snug"
                   style={
@@ -652,24 +642,10 @@ export function PipeSystem({
                       : { ...info, top: unit.crack0 - unit.a0 - 10 }
                   }
                 >
-                  {horizontal || today.target === null ? (
-                    <span className="block font-medium">What would good look like?</span>
-                  ) : (
-                    <span className="block font-medium">
-                      Good would be {formatPercent(today.target)}
-                    </span>
-                  )}
-                  {horizontal ? (
-                    <span className="block text-xs text-muted-foreground">
-                      {today.target === null
-                        ? "Your own target - the best you've hit, or are aiming for."
-                        : `Good would be ${formatPercent(today.target)}.${
-                            leak && leak.remaining > 0
-                              ? ` That gap is worth ${formatMoney(leak.remaining, currency)} a month.`
-                              : ""
-                          }`}
-                    </span>
-                  ) : null}
+                  <span className="block font-medium">No target, so no crack yet</span>
+                  <span className="block text-xs text-muted-foreground">
+                    Add the best month you've had here in Details.
+                  </span>
                 </span>
               ) : leak ? (
                 <span
@@ -688,7 +664,7 @@ export function PipeSystem({
                   ) : (
                     <span className="flex items-center gap-1 font-semibold text-coral">
                       <Droplets aria-hidden className="size-4 shrink-0" />
-                      Leak: {formatMoney(leak.remaining, currency)} a month
+                      Leak: {formatBasisMoney(leak.remaining, currency, basis)}
                     </span>
                   )}
                   {horizontal && leak.fraction === 0 ? (
@@ -728,65 +704,6 @@ export function PipeSystem({
           if (!today) return null;
           const id = `step-${unit.index}`;
           const names = `${today.fromName} to ${today.toName}`;
-
-          if (targetMode(unit.index)) {
-            // "What would good look like?" The slider reaches to double today's rate; the box takes any figure.
-            const cap = Math.min(1, Math.max(today.rate * 2, today.rate + 0.05));
-            const fraction =
-              today.target === null
-                ? 0
-                : clamp((today.target - today.rate) / (cap - today.rate), 0, 1);
-            const grooveWidth = clamp(layout.unitLength - 16 - 86, 110, 250);
-            return (
-              <div key={`target-${unit.index}`}>
-                <PatchSlider
-                  variant="groove"
-                  clunk={false}
-                  text={{ idle: "Drag to set", moving: "Target", full: "Type for more" }}
-                  value={fraction}
-                  label={`Your target for ${names}`}
-                  valueText={
-                    today.target === null
-                      ? "No target set"
-                      : `Target ${formatPercent(today.target)}`
-                  }
-                  onChange={(next) =>
-                    onSetTarget(
-                      unit.index,
-                      next <= 0 ? null : today.rate + next * (cap - today.rate),
-                    )
-                  }
-                  onActiveChange={(active) =>
-                    setSettingTarget((current) =>
-                      active ? unit.index : current === unit.index ? null : current,
-                    )
-                  }
-                  style={
-                    horizontal
-                      ? { left: unit.a0 + 8, width: grooveWidth, top: 146, height: 44 }
-                      : { left: 132, right: 82, top: unit.crack0 + 20 }
-                  }
-                />
-                <RateBox
-                  label={`Your target conversion % for ${names}`}
-                  value={today.target}
-                  min={0}
-                  max={1}
-                  onChange={(rate) => onSetTarget(unit.index, rate)}
-                  onActiveChange={(active) =>
-                    setSettingTarget((current) =>
-                      active ? unit.index : current === unit.index ? null : current,
-                    )
-                  }
-                  style={
-                    horizontal
-                      ? { left: unit.a0 + 8 + grooveWidth + 8, width: 78, top: 146, height: 44 }
-                      : { right: 8, width: 68, top: unit.crack0 + 20, height: 48 }
-                  }
-                />
-              </div>
-            );
-          }
 
           if (!leak) return null;
           return (
@@ -873,7 +790,7 @@ export function PipeSystem({
           )}
           {recurring && input.retention !== null && input.retentionTarget === null ? (
             <span className="mt-1 block text-sm">
-              What would good retention look like? Set it in Details.
+              No retention target, so no crack yet. Add your best month in Details.
             </span>
           ) : null}
           {retentionLeak ? (
@@ -942,7 +859,8 @@ export function PipeSystem({
       </div>
 
       <p className="mt-2 text-sm text-muted-foreground">
-        Pipe width is illustrative. The numbers are exact. Spray size shows money lost each month,
+        Pipe width is illustrative. The numbers are exact. Spray size shows money lost{" "}
+        {basis === "twelve-month" ? "over 12 months" : "each month"}, the same basis as the ranking,
         not users lost.
       </p>
     </div>

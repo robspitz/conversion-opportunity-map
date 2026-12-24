@@ -341,9 +341,9 @@ export function FunnelInputs({
                     </div>
                     <Field
                       id={`target-${stage.id}`}
-                      label={`${stage.name || "Stage"}: target conversion %`}
+                      label={`${stage.name || "Stage"}: best month you've had % (your target)`}
                       error={errorFor(`stages.${index}.target`)}
-                      hint="Optional. The best rate you've hit, or are aiming for."
+                      hint="Optional. The best rate you've actually hit - a memory, not a guess. Blank means no crack and no ranking."
                     >
                       <Input
                         id={`target-${stage.id}`}
@@ -444,7 +444,7 @@ export function FunnelInputs({
             </Field>
             <Field
               id="retention-target"
-              label="Target monthly retention %"
+              label="Best monthly retention you've had % (your target)"
               error={errorFor("retentionTarget")}
               hint="Optional."
             >

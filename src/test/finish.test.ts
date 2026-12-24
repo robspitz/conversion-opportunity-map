@@ -4,9 +4,15 @@ import { DIAGNOSIS_COPY } from "@/data/diagnosis";
 import { SAMPLE_FORM, SAMPLE_INPUT } from "@/data/sample";
 import { analyse, formatPrice, type FunnelInput, type StageInput } from "@/engine";
 import { diagnose } from "@/engine/diagnosis";
+import { formatBasisMoney } from "@/engine";
+import { scenarioValue } from "@/engine/basis";
+import { rankingSensitivity } from "@/engine/sensitivity";
+import { rankingLine } from "@/journey/ranking-line";
 import {
   decodeShare,
+  decodeTeamShare,
   encodeShare,
+  encodeTeamShare,
   shareFacts,
   sharedInput,
   summaryText,
@@ -139,5 +145,118 @@ describe("share card and summary", () => {
     });
     expect(facts.worth).toBe("Worth $2,000 a month, or $110,837 over 12 months");
     expect(summaryText(facts, null)).toContain("$2,000 a month");
+  });
+});
+
+describe("ranking sensitivity", () => {
+  const lineFor = (input: FunnelInput) => rankingLine(rankingSensitivity(input, analyse(input)));
+
+  it("sample: activation stays top unless the signup target goes above 6.7%", () => {
+    const result = rankingSensitivity(SAMPLE_INPUT, analyse(SAMPLE_INPUT));
+    if (result?.kind !== "threshold") throw new Error("Expected a threshold");
+    expect(result.top.name).toBe("Signups to Activated");
+    expect(result.runnerUp.name).toBe("Visitors to Signups");
+    // Activation is worth 40 extra customers a month. Signup matches that at a 6.67% target.
+    expect(result.threshold).toBeCloseTo(0.05 * (1 + 40 / 120), 12);
+    expect(rankingLine(result)).toBe(
+      "Signups to Activated stays your top leak unless your Visitors to Signups target goes above 6.7%.",
+    );
+  });
+
+  it("the threshold really is where the runner-up draws level", () => {
+    const result = rankingSensitivity(SAMPLE_INPUT, analyse(SAMPLE_INPUT));
+    if (result?.kind !== "threshold") throw new Error("Expected a threshold");
+    const at = (target: number) =>
+      analyse({
+        ...SAMPLE_INPUT,
+        stages: SAMPLE_INPUT.stages.map((stage, index) =>
+          index === 1 ? { ...stage, target } : stage,
+        ),
+      });
+    expect(at(result.threshold - 0.0005).leaks[0]?.name).toBe("Signups to Activated");
+    expect(at(result.threshold + 0.0005).leaks[0]?.name).toBe("Visitors to Signups");
+  });
+
+  it("gives the same threshold when ranking by monthly uplift", () => {
+    const monthly = { ...SAMPLE_INPUT, retention: null, retentionTarget: null };
+    const result = rankingSensitivity(monthly, analyse(monthly));
+    expect(result?.kind === "threshold" && result.threshold).toBeCloseTo(0.2 / 3, 12);
+  });
+
+  it("says so when there is no runner-up", () => {
+    expect(lineFor(withStages(targets(0.05, 0.4, 0.2)))).toBe(
+      "Signups to Activated is your only leak, so nothing can overtake it.",
+    );
+  });
+
+  it("says the ranking cannot flip when the threshold would be above 100%", () => {
+    // Paying would need a target of 20% x (1 + 9) = 200% to match a tenfold activation fix.
+    const fixed = withStages(
+      SAMPLE_INPUT.stages.map((stage, index) => ({
+        ...stage,
+        count: [40000, 2000, 200, 40][index] ?? 0,
+        target: [null, 0.05, 1, 0.21][index] ?? null,
+      })),
+    );
+    const result = rankingSensitivity(fixed, analyse(fixed));
+    expect(result?.kind).toBe("cannot-flip");
+    expect(rankingLine(result)).toBe(
+      "Signups to Activated stays your top leak whatever happens to your Activated to Paying target - even 100% wouldn't overtake it.",
+    );
+  });
+
+  it("varies target retention when retention is the runner-up", () => {
+    const input = withStages(targets(0.05, 0.4, 0.2), { retention: 0.9, retentionTarget: 0.92 });
+    const result = rankingSensitivity(input, analyse(input));
+    if (result?.kind !== "threshold") throw new Error("Expected a threshold");
+    expect(result.runnerUp.kind).toBe("retention");
+    expect(result.threshold).toBeGreaterThan(0.92);
+    // At the threshold the retention leak is worth exactly what the top leak is.
+    const level = analyse({ ...input, retentionTarget: result.threshold });
+    expect(level.retentionOpportunity).toBeCloseTo(result.top.twelveMonthValue, 4);
+    expect(rankingLine(result)).toMatch(
+      /^Signups to Activated stays your top leak unless your target retention goes above \d+(\.\d)?%\.$/,
+    );
+  });
+
+  it("gives nothing while leaks can't be ranked", () => {
+    expect(lineFor(withStages(targets(0.06, null, 0.22)))).toBeNull();
+  });
+});
+
+describe("spray and crack labels use the ranking basis", () => {
+  it("12-month value when retention is known, monthly uplift otherwise", () => {
+    const known = analyse(SAMPLE_INPUT);
+    const fix = known.steps[1]?.opportunity;
+    if (!fix) throw new Error("No activation fix");
+    expect(known.rankBasis).toBe("twelve-month");
+    expect(formatBasisMoney(scenarioValue(known.rankBasis, fix), "$", known.rankBasis)).toBe(
+      "$110,837 over 12 months",
+    );
+    const unknown = analyse({ ...SAMPLE_INPUT, retention: null, retentionTarget: null });
+    const monthlyFix = unknown.steps[1]?.opportunity;
+    if (!monthlyFix) throw new Error("No activation fix");
+    expect(
+      formatBasisMoney(scenarioValue(unknown.rankBasis, monthlyFix), "$", unknown.rankBasis),
+    ).toBe("$2,000 a month");
+  });
+});
+
+describe("send to my team", () => {
+  it("a team link carries the real figures and reads back exactly", () => {
+    const fragment = encodeTeamShare(SAMPLE_INPUT, "$");
+    expect(fragment.startsWith("#team=")).toBe(true);
+    expect(decodeTeamShare(fragment)).toEqual({ currency: "$", input: SAMPLE_INPUT });
+  });
+
+  it("a public link is never read as a team link, or the other way round", () => {
+    expect(decodeTeamShare(encodeShare(toShared(SAMPLE_INPUT, "$")))).toBeNull();
+    expect(decodeShare(encodeTeamShare(SAMPLE_INPUT, "$"))).toBeNull();
+  });
+
+  it("rejects figures that fail validation", () => {
+    const bad = { ...SAMPLE_INPUT, revenuePerCustomer: -5 };
+    expect(decodeTeamShare(encodeTeamShare(bad, "$"))).toBeNull();
+    expect(decodeTeamShare("#team=rubbish")).toBeNull();
   });
 });

@@ -2,8 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { Diagnosis } from "@/components/Diagnosis";
-import { SharedDiagnosis } from "@/components/SharedDiagnosis";
-import { decodeShare, type SharedFunnel } from "@/journey/share";
+import { SharedDiagnosis, type SharedView } from "@/components/SharedDiagnosis";
+import { decodeShare, decodeTeamShare } from "@/journey/share";
 import { Opening } from "@/components/Opening";
 import { QuickDiagnosis } from "@/components/QuickDiagnosis";
 import { Workbench } from "@/components/Workbench";
@@ -34,11 +34,16 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const workspace = useWorkspace();
-  const [shared, setShared] = useState<SharedFunnel | null>(null);
+  const [shared, setShared] = useState<SharedView | null>(null);
 
-  // A share link carries its rates after the #, which only this browser ever sees.
+  // A share link carries what it shares after the #, which only this browser ever sees.
   useEffect(() => {
-    const read = () => setShared(decodeShare(window.location.hash));
+    const read = () => {
+      const hash = window.location.hash;
+      const open = decodeShare(hash);
+      const team = open ? null : decodeTeamShare(hash);
+      setShared(open ? { kind: "public", shared: open } : team ? { kind: "team", team } : null);
+    };
     read();
     window.addEventListener("hashchange", read);
     return () => window.removeEventListener("hashchange", read);
@@ -53,7 +58,7 @@ function Index() {
   return (
     <main>
       {shared ? (
-        <SharedDiagnosis shared={shared} onExit={leaveShared} />
+        <SharedDiagnosis view={shared} onExit={leaveShared} />
       ) : (
         <>
           {workspace.screen === "opening" ? <Opening workspace={workspace} /> : null}

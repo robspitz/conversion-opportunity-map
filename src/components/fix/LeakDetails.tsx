@@ -7,7 +7,9 @@ import { Button } from "@/components/ui/button";
 import { LEAK_TYPE_LABELS } from "@/data/causes";
 import { formatMoney, formatNumber, formatPercent, type Leak } from "@/engine";
 import { leakKey, prioritise, settingsFor } from "@/engine/priority";
+import { rankingSensitivity } from "@/engine/sensitivity";
 import type { Workspace } from "@/hooks/use-workspace";
+import { rankingLine } from "@/journey/ranking-line";
 import { cn } from "@/lib/utils";
 
 import { LeakAdvice, type LeakTarget } from "./LeakAdvice";
@@ -44,6 +46,7 @@ export function LeakDetails({
     () => new Map(prioritise(base, fixSettings).map((item) => [item.leakKey, item])),
     [base, fixSettings],
   );
+  const ranking = rankingLine(rankingSensitivity(validInput, base));
   const firstKey = base.leaks[0] ? leakKey(base.leaks[0]) : null;
   const [openKey, setOpenKey] = useState<string | null | undefined>(undefined);
   // Until someone chooses, the most valuable leak is open.
@@ -58,7 +61,12 @@ export function LeakDetails({
         <p className="mt-1 text-sm text-muted-foreground">
           Your leaks, most valuable first, ranked by{" "}
           {base.rankBasis === "twelve-month" ? "12-month value" : "monthly uplift"}. Figures are for
-          today, before patches. Spray size in the pipes always shows monthly money lost.
+          today, before patches. Spray size in the pipes uses the same basis.
+          {ranking ? (
+            <span className="mt-1 block text-foreground" data-testid="ranking-line">
+              {ranking}
+            </span>
+          ) : null}
         </p>
       ) : (
         <p role="status" className="mt-1 border-l-4 border-brass pl-3 text-sm">

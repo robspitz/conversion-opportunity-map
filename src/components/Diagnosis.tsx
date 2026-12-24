@@ -7,20 +7,54 @@ import { JourneyHeader } from "@/components/journey-header";
 import { CARD_SIZES, downloadBlob, type CardSize } from "@/components/share/card";
 import { ShareCard, cardModel } from "@/components/share/ShareCard";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { DIAGNOSIS_COPY } from "@/data/diagnosis";
 import { formatPrice } from "@/engine";
 import { diagnose } from "@/engine/diagnosis";
 import { prioritise } from "@/engine/priority";
 import type { Workspace } from "@/hooks/use-workspace";
-import { encodeShare, shareFacts, summaryText, toShared } from "@/journey/share";
+import { rankingSensitivity } from "@/engine/sensitivity";
+import { rankingLine } from "@/journey/ranking-line";
+import {
+  encodeShare,
+  encodeTeamShare,
+  shareFacts,
+  summaryText,
+  toShared,
+  type ShareMode,
+} from "@/journey/share";
 import { cn } from "@/lib/utils";
+
+const MODES: { id: ShareMode; label: string; note: string }[] = [
+  {
+    id: "public",
+    label: "Share publicly",
+    note: "Percentages only, no revenue. For LinkedIn or X.",
+  },
+  {
+    id: "team",
+    label: "Send to my team",
+    note: "Includes revenue figures. For making the case internally.",
+  },
+];
 
 /** Screen 5: the diagnosis, and the ways to share it. */
 export function Diagnosis({ workspace }: { workspace: Workspace }) {
   const { base, validInput, currency, fixSettings, isSample } = workspace;
-  const [includeRevenue, setIncludeRevenue] = useState(false);
+  // Percentages only unless the user picks "Send to my team".
+  const [mode, setMode] = useState<ShareMode>("public");
+  const team = mode === "team";
+  const includeRevenue = team;
   const [size, setSize] = useState<CardSize>("wide");
   const [status, setStatus] = useState("");
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -34,9 +68,10 @@ export function Diagnosis({ workspace }: { workspace: Workspace }) {
     const facts = shareFacts(base, { title: copy.title, line: copy.line(price) }, diagnosis.topLeak, {
       includeRevenue,
       currency,
+      ranking: rankingLine(rankingSensitivity(validInput, base)),
     });
     return cardModel(base, facts);
-  }, [base, validInput.revenuePerCustomer, currency, includeRevenue]);
+  }, [base, validInput, currency, includeRevenue]);
 
   const say = (ok: boolean, done: string) =>
     setStatus(ok ? done : "Your browser wouldn't copy that. Select the text and copy it by hand.");
@@ -47,13 +82,17 @@ export function Diagnosis({ workspace }: { workspace: Workspace }) {
     const { width, height } = CARD_SIZES[size];
     canvas.toBlob((blob) => {
       if (!blob) return;
-      downloadBlob(blob, `growth-leak-diagnosis-${width}x${height}.png`);
+      downloadBlob(blob, `growth-leak-${team ? "team" : "public"}-${width}x${height}.png`);
       setStatus("Image downloaded.");
     }, "image/png");
   };
 
-  const link = () =>
-    `${window.location.origin}${window.location.pathname}${encodeShare(toShared(validInput, currency))}`;
+  const link = (kind: ShareMode) =>
+    `${window.location.origin}${window.location.pathname}${
+      kind === "team"
+        ? encodeTeamShare(validInput, currency)
+        : encodeShare(toShared(validInput, currency))
+    }`;
 
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 pt-5 sm:px-6">
@@ -95,22 +134,43 @@ export function Diagnosis({ workspace }: { workspace: Workspace }) {
           Share it
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The card, summary and link show percentages only. Everything is made in this browser, and
-          nothing is uploaded.
+          Pick who it's for. Everything is made in this browser, and nothing is uploaded.
         </p>
 
-        <div className="mt-4 flex items-center gap-3">
-          <Switch
-            id="include-revenue"
-            checked={includeRevenue}
-            onCheckedChange={setIncludeRevenue}
-          />
-          <Label htmlFor="include-revenue">Include revenue figures on the card and summary</Label>
+        <div role="radiogroup" aria-label="Who is this for?" className="mt-4 grid gap-2 sm:grid-cols-2">
+          {MODES.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              role="radio"
+              aria-checked={mode === option.id}
+              onClick={() => {
+                setMode(option.id);
+                setStatus("");
+              }}
+              className={cn(
+                "cursor-pointer rounded-md border p-3 text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-mint",
+                mode === option.id ? "border-brass bg-surface" : "border-border hover:bg-surface/60",
+              )}
+            >
+              <span className="flex items-center gap-2 font-display text-lg font-semibold">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-3.5 shrink-0 rounded-full border-2 border-brass",
+                    mode === option.id && "bg-brass",
+                  )}
+                />
+                {option.label}
+              </span>
+              <span className="mt-1 block text-sm text-muted-foreground">{option.note}</span>
+            </button>
+          ))}
         </div>
-        <p className="mt-1 text-sm text-muted-foreground" role="status">
-          {includeRevenue
-            ? "Revenue is on: the card and summary now show what the biggest leak is worth."
-            : "Revenue is off: no money figures appear."}
+        <p className="mt-2 text-sm" role="status" data-testid="share-mode-note">
+          {team
+            ? "Includes revenue: the card, summary and link below show your real figures."
+            : "Percentages only: no revenue, user counts or spend appear below."}
         </p>
 
         <div role="group" aria-label="Card size" className="mt-4 flex flex-wrap gap-2">
@@ -138,34 +198,73 @@ export function Diagnosis({ workspace }: { workspace: Workspace }) {
 
         <div className="mt-4 flex flex-wrap gap-2">
           <Button type="button" className="h-11" onClick={download}>
-            Download image
+            Download {team ? "team" : "public"} image
           </Button>
           <Button
             type="button"
             variant="outline"
             className="h-11 border-brass/70"
             onClick={async () =>
-              say(await copyText(summaryText(model.facts, null)), "Summary copied.")
+              say(
+                await copyText(summaryText(model.facts, null)),
+                team ? "Team summary copied. It includes revenue." : "Public summary copied.",
+              )
             }
           >
-            Copy summary
+            Copy {team ? "team" : "public"} summary
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11 border-brass/70"
-            onClick={async () => say(await copyText(link()), "Share link copied.")}
-          >
-            Copy share link
-          </Button>
+          {team ? (
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button type="button" variant="outline" className="h-11 border-brass/70">
+                  Copy team link
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent className="border-brass/50 bg-surface">
+                <AlertDialogHeader>
+                  <AlertDialogTitle className="font-display">
+                    This link contains your real figures
+                  </AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Anyone who gets this link can read your user counts, what a customer pays, your
+                    spend and your revenue. Nothing is uploaded - the figures travel inside the link
+                    itself - but only send it to people who should see them. For anywhere public, use
+                    "Share publicly" instead.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={async () =>
+                      say(
+                        await copyText(link("team")),
+                        "Team link copied. It contains your real figures.",
+                      )
+                    }
+                  >
+                    Copy link with my figures
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              className="h-11 border-brass/70"
+              onClick={async () => say(await copyText(link("public")), "Public link copied.")}
+            >
+              Copy public link
+            </Button>
+          )}
         </div>
         <p role="status" className="mt-2 min-h-5 text-sm text-mint">
           {status}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">
-          The share link holds your conversion rates, targets, stage names, step types and currency
-          symbol, all after the #. It never holds user counts, revenue or spend, and whoever opens
-          it sees percentages only - whatever the switch above says.
+          {team
+            ? "The team link holds your full figures after the #, so your team sees the same diagnosis you do. You'll be asked to confirm before it's copied."
+            : "The public link holds your conversion rates, targets, stage names, step types and currency symbol, all after the #. It never holds user counts, revenue or spend, and whoever opens it sees percentages only."}
         </p>
 
         <h3 className="mt-8 font-display text-xl font-semibold">Your own report</h3>

@@ -85,7 +85,7 @@ describe("one sprint", () => {
   });
 });
 
-describe("priority score", () => {
+describe("priority", () => {
   const byKey = (settings: Record<string, FixSettings> = {}) =>
     new Map(prioritise(analysis, settings).map((item) => [item.leakKey, item]));
 
@@ -96,21 +96,17 @@ describe("priority score", () => {
     expect(dataQualityScore(99, 10)).toBe(1);
   });
 
-  it("scores the sample's activation leak 80 out of 100 with default settings", () => {
-    // 5 x 40% + 3 x 20% + 3 x 20% + 3 x 10% + 5 x 10% = 4.0 out of 5.
+  it("keeps leaks in value order, with a plain-English reason and no weighted score", () => {
+    const list = prioritise(analysis);
+    expect(list.map((item) => item.leakKey)).toEqual([ACTIVATION, SIGNUP, PAID, "retention"]);
+    expect(list.map((item) => item.rank)).toEqual([1, 2, 3, 4]);
     const activation = byKey().get(ACTIVATION);
-    expect(activation?.score).toBeCloseTo(80, 9);
-    expect(activation?.rank).toBe(1);
     expect(activation?.reason).toBe(
       "Ranked first because it's worth the most and your data is solid.",
     );
     expect(activation?.category).toBe("high-impact");
-  });
-
-  it("scores financial impact as 1 + 4 x (value / largest leak's value)", () => {
-    const impact = byKey().get(SIGNUP)?.factors.find((factor) => factor.id === "impact");
-    expect(impact?.score).toBeCloseTo(1 + 4 * 0.6, 9);
-    expect(impact?.weight).toBe(0.4);
+    expect(activation).not.toHaveProperty("score");
+    expect(activation).not.toHaveProperty("factors");
   });
 
   it("assigns the first category that applies", () => {
@@ -124,14 +120,14 @@ describe("priority score", () => {
     expect(scores.get("retention")?.category).toBe("longer-term");
   });
 
-  it("ease is 6 minus effort", () => {
-    const ease = byKey({ [PAID]: { ...DEFAULT_FIX_SETTINGS, effort: 1 } })
-      .get(PAID)
-      ?.factors.find((factor) => factor.id === "ease");
-    expect(ease?.score).toBe(5);
+  it("an easy fix says so in its reason", () => {
+    const paid = byKey({ [PAID]: { ...DEFAULT_FIX_SETTINGS, effort: 1 } }).get(PAID);
+    expect(paid?.reason).toBe(
+      "Ranked third because it's easy to fix, even though it's worth less than your biggest leak.",
+    );
   });
 
-  it("gives no scores while a target is missing", () => {
+  it("gives nothing while a target is missing", () => {
     const missing: FunnelInput = {
       ...SAMPLE_INPUT,
       stages: SAMPLE_INPUT.stages.map((stage, index) =>

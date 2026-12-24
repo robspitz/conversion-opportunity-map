@@ -1,8 +1,12 @@
 // Sharing: the link, the summary text and the words on the share card.
-// A share link carries rates, stage names, step types and the currency symbol - never counts,
-// revenue or spend. Revenue appears in a card or summary only when the user turns it on.
+// "Share publicly" is the default: percentages only. Its link carries rates, stage names, step
+// types and the currency symbol - never counts, revenue or spend.
+// "Send to my team" includes revenue figures, and only when the user picks that mode.
 import { formatMoney, formatNumber, formatPercent, shareRate } from "@/engine/format";
 import type { Analysis, FunnelInput, Leak, RevenueModel, StepType } from "@/engine/types";
+import { validateInput } from "@/engine/validate";
+
+export type ShareMode = "public" | "team";
 
 export interface SharedStep {
   /** The stage this step leads into. */
@@ -123,6 +127,69 @@ export function sharedInput(shared: SharedFunnel): FunnelInput {
   };
 }
 
+export const TEAM_PREFIX = "#team=";
+
+export interface TeamShare {
+  currency: string;
+  input: FunnelInput;
+}
+
+/**
+ * A team link holds the real figures, so it is only ever built when the user chooses
+ * "Send to my team". It still sits after the #, which browsers never send to a server.
+ */
+export function encodeTeamShare(input: FunnelInput, currency: string): string {
+  return `${TEAM_PREFIX}${encodeURIComponent(JSON.stringify({ v: 1, c: currency, i: input }))}`;
+}
+
+const numberOrNull = (value: unknown): number | null =>
+  typeof value === "number" && Number.isFinite(value) ? value : null;
+
+/** Reads a team link's fragment. Null when it isn't one, or the figures don't pass validation. */
+export function decodeTeamShare(hash: string): TeamShare | null {
+  if (!hash.startsWith(TEAM_PREFIX)) return null;
+  try {
+    const data: unknown = JSON.parse(decodeURIComponent(hash.slice(TEAM_PREFIX.length)));
+    if (typeof data !== "object" || data === null) return null;
+    const record = data as Record<string, unknown>;
+    const raw = record["i"];
+    if (record["v"] !== 1 || typeof raw !== "object" || raw === null) return null;
+    const fields = raw as Record<string, unknown>;
+    if (!Array.isArray(fields["stages"])) return null;
+    const stages: FunnelInput["stages"] = [];
+    for (const item of fields["stages"]) {
+      if (typeof item !== "object" || item === null) return null;
+      const stage = item as Record<string, unknown>;
+      const stepType = STEP_TYPES.find((option) => option === stage["stepType"]);
+      const count = numberOrNull(stage["count"]);
+      if (typeof stage["name"] !== "string" || !stepType || count === null) return null;
+      stages.push({
+        name: stage["name"].slice(0, 60),
+        count,
+        target: numberOrNull(stage["target"]),
+        stepType,
+      });
+    }
+    const price = numberOrNull(fields["revenuePerCustomer"]);
+    if (price === null) return null;
+    const recurring = fields["revenueModel"] !== "one-off";
+    const input: FunnelInput = {
+      revenueModel: recurring ? "recurring" : "one-off",
+      stages,
+      revenuePerCustomer: price,
+      spend: numberOrNull(fields["spend"]),
+      retention: recurring ? numberOrNull(fields["retention"]) : null,
+      retentionTarget: recurring ? numberOrNull(fields["retentionTarget"]) : null,
+      repeatOrders: recurring ? null : numberOrNull(fields["repeatOrders"]),
+    };
+    if (validateInput(input).length > 0) return null;
+    const currency = record["c"];
+    return { currency: typeof currency === "string" ? currency.slice(0, 3) : "$", input };
+  } catch {
+    return null;
+  }
+}
+
 export interface ShareFacts {
   title: string;
   line: string;
@@ -132,8 +199,10 @@ export interface ShareFacts {
   biggest: string | null;
   /** For example "Fixing it is like buying 33% more traffic." */
   traffic: string | null;
-  /** Revenue. Null unless the user chose to include it. */
+  /** Revenue. Null unless the user chose "Send to my team". */
   worth: string | null;
+  /** How solid the ranking is. */
+  ranking: string | null;
 }
 
 export function leakWorth(leak: Leak, currency: string): string {
@@ -147,7 +216,7 @@ export function shareFacts(
   analysis: Analysis,
   copy: { title: string; line: string },
   topLeak: Leak | null,
-  options: { includeRevenue: boolean; currency: string },
+  options: { includeRevenue: boolean; currency: string; ranking?: string | null },
 ): ShareFacts {
   const share = topLeak?.traffic?.share ?? null;
   return {
@@ -165,6 +234,7 @@ export function shareFacts(
         ? `Fixing it is like buying ${formatPercent(share, 0)} more traffic.`
         : null,
     worth: options.includeRevenue && topLeak ? leakWorth(topLeak, options.currency) : null,
+    ranking: options.ranking ?? null,
   };
 }
 
@@ -176,6 +246,7 @@ export function summaryText(facts: ShareFacts, link: string | null): string {
     ...(facts.biggest ? [facts.biggest] : []),
     ...(facts.worth ? [`${facts.worth}.`] : []),
     ...(facts.traffic ? [facts.traffic] : []),
+    ...(facts.ranking ? [facts.ranking] : []),
     ...(link ? [link] : []),
   ].join("\n");
 }

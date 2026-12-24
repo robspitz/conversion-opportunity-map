@@ -31,10 +31,11 @@ use the editor.
 
 ## Growth Leak project rules
 
+- Ranking, spray size and the money beside each crack share one basis, from `src/engine/basis.ts`; there is no weighted priority score, and dragging a patch never sets a target. Why: the top leak must come from the user's own targets, not from what they dragged.
 - All calculations live in `src/engine/` as pure, framework-free TypeScript (no React, no DOM), covered by `src/test/engine.test.ts`. Why: the maths is the product and must be testable on its own.
 - Engine code keeps full precision and returns `null` for anything undefined; rounding happens only in `src/engine/format.ts`. Why: display rounding must never leak into results, and the UI must never show NaN or Infinity.
 - Several changes at once go through a single `runScenario` call; never add individual opportunities together. Why: stages multiply, so sums double-count.
 - Site-wide URLs live together in `src/config.ts`; editable content (sample data, later experiments and copy tables) lives in `src/data/`, separate from interface code.
 - No backend: everything runs in the browser and entered figures are never sent anywhere.
 - Journey logic that is not maths (quick-diagnosis answers, local-storage saving) lives in `src/journey/` as pure helpers; shared screen state lives in `src/hooks/use-workspace.ts`. Why: screens stay thin and the rules stay testable.
-- The app is one route with a screen state, not separate pages. The only thing that ever goes in the URL is a share link built by `src/journey/share.ts`, which puts rates, stage names, step types and the currency symbol after the `#` - never counts, revenue or spend. Why: figures must never leave the browser.
+- The app is one route with a screen state, not separate pages. The only things that ever go in the URL are share links built by `src/journey/share.ts`, always after the `#`: the public link holds rates, stage names, step types and the currency symbol - never counts, revenue or spend; the team link holds full figures and is built only when the user picks "Send to my team" and confirms a warning. Why: figures must never leave the browser unless the user chooses to send them.

@@ -19,6 +19,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
+import { rankingSensitivity } from "@/engine/sensitivity";
+import { rankingLine } from "@/journey/ranking-line";
+
 import { Tag } from "./Tag";
 
 const TWELVE_MONTH_LABEL = "12-month value of customers won over the next year";
@@ -178,7 +181,8 @@ export function Results({
         ) : null}
         {analysis.ranked && analysis.leaks.length > 0 ? (
           <p className="mt-2 text-sm text-muted-foreground">
-            Ranked by {analysis.rankBasis === "twelve-month" ? "12-month value" : "monthly uplift"}.
+            Ranked by {analysis.rankBasis === "twelve-month" ? "12-month value" : "monthly uplift"}.{" "}
+            {rankingLine(rankingSensitivity(input, analysis))}
           </p>
         ) : null}
         {analysis.leaks.length === 0 ? (

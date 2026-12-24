@@ -40,3 +40,13 @@ export function formatPrice(value: number | null | undefined, symbol: string): s
 export function shareRate(fraction: number): number {
   return Number.isFinite(fraction) ? Number(Math.min(1, Math.max(0, fraction)).toFixed(4)) : 0;
 }
+
+/** Money with its period, on the ranking basis: "$110,837 over 12 months" or "$2,000 a month". */
+export function formatBasisMoney(
+  value: number | null | undefined,
+  symbol: string,
+  basis: "twelve-month" | "monthly",
+): string {
+  if (!usable(value)) return DASH;
+  return `${formatMoney(value, symbol)} ${basis === "twelve-month" ? "over 12 months" : "a month"}`;
+}

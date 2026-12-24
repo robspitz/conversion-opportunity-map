@@ -188,7 +188,7 @@ export function Workbench({ workspace }: { workspace: Workspace }) {
         ? hasLeaks
           ? "Your funnel steps meet their targets. See the tank for retention."
           : "Nothing is leaking. Every step meets your target."
-        : "Add a target for each step and we'll rank your leaks by value. Drag the bar on any section to say what good would look like.",
+        : "Add a target for each step and we'll rank your leaks by value. Open Your numbers and enter the best month you've had at each step.",
       note: "",
     };
   }
@@ -367,7 +367,6 @@ export function Workbench({ workspace }: { workspace: Workspace }) {
             currency={currency}
             onPatchStep={patchStep}
             onPatchRetention={patchRetention}
-            onSetTarget={workspace.setTarget}
             onOpen={setDetail}
           />
         </section>

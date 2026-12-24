@@ -93,7 +93,6 @@ export function Opening({ workspace }: { workspace: Workspace }) {
           currency={currency}
           onPatchStep={workspace.patchStep}
           onPatchRetention={workspace.patchRetention}
-          onSetTarget={workspace.setTarget}
           onOpen={setDetail}
         />
       </section>
