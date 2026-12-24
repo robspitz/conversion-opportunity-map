@@ -54,7 +54,7 @@ export function halfThickness(count: number, visitors: number, hMin: number, hMa
 
 export function buildLayout(width: number, analysis: Analysis): PipeLayout {
   const n = Math.max(1, analysis.steps.length);
-  const tankW = 232;
+  const tankW = 270;
   const wideUnit = (width - 28 - tankW - 12) / n;
   const orientation: Orientation = width >= 760 && wideUnit >= 185 ? "h" : "v";
   const horizontal = orientation === "h";

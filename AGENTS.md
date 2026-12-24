@@ -36,3 +36,5 @@ use the editor.
 - Several changes at once go through a single `runScenario` call; never add individual opportunities together. Why: stages multiply, so sums double-count.
 - Site-wide URLs live together in `src/config.ts`; editable content (sample data, later experiments and copy tables) lives in `src/data/`, separate from interface code.
 - No backend: everything runs in the browser and entered figures are never sent anywhere.
+- Journey logic that is not maths (quick-diagnosis answers, local-storage saving) lives in `src/journey/` as pure helpers; shared screen state lives in `src/hooks/use-workspace.ts`. Why: screens stay thin and the rules stay testable.
+- The app is one route with a screen state, not separate pages, and nothing entered goes in the URL. Why: figures must never leave the browser.

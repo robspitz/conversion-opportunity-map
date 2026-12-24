@@ -119,6 +119,97 @@ function PatchNumber({
   );
 }
 
+/** The user's own target. We never suggest one. */
+function TargetControl({
+  id,
+  title,
+  current,
+  target,
+  onSet,
+}: {
+  id: string;
+  title: string;
+  current: number;
+  target: number | null;
+  onSet: (rate: number | null) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = target === null ? "" : formatNumber(target * 100, 2).replace(/,/g, "");
+  const parsed = draft === null ? null : parseNumber(draft);
+  const bad =
+    parsed !== null &&
+    (parsed.kind === "invalid" ||
+      (parsed.kind === "number" && (parsed.value < 0 || parsed.value > 100)));
+  // Nudge by a tenth of a point for small rates, a whole point otherwise.
+  const step = current < 0.02 ? 0.001 : 0.01;
+  const nudge = (direction: 1 | -1) => {
+    const from = target ?? current;
+    onSet(Math.min(1, Math.max(0, Math.round((from + direction * step) * 10000) / 10000)));
+  };
+  return (
+    <div className="rounded-md border border-brass/60 p-3">
+      <Label htmlFor={id} className="font-display text-base font-semibold">
+        {title}
+      </Label>
+      <p className="text-xs text-muted-foreground">
+        Your own target, as a percentage - the best you've hit, or are aiming for. Today:{" "}
+        {formatPercent(current)}.
+      </p>
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => nudge(-1)}
+          aria-label="Lower the target"
+        >
+          -
+        </Button>
+        <Input
+          id={id}
+          inputMode="decimal"
+          className="w-24"
+          placeholder="Not set"
+          value={draft ?? shown}
+          aria-invalid={bad}
+          onFocus={(event) => setDraft(event.target.value)}
+          onBlur={() => setDraft(null)}
+          onChange={(event) => {
+            setDraft(event.target.value);
+            const next = parseNumber(event.target.value);
+            if (next.kind === "blank") onSet(null);
+            else if (next.kind === "number" && next.value >= 0 && next.value <= 100)
+              onSet(next.value / 100);
+          }}
+        />
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => nudge(1)}
+          aria-label="Raise the target"
+        >
+          +
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => onSet(null)}
+          disabled={target === null}
+        >
+          Remove target
+        </Button>
+      </div>
+      {bad ? (
+        <p className="mt-1 text-sm font-medium text-destructive">
+          A target must be between 0% and 100%.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 function Advice({ type }: { type: LeakType }) {
   const causes = CAUSES[type];
   return (
@@ -175,6 +266,8 @@ export function DetailsSheet({
   currency,
   onPatchStep,
   onPatchRetention,
+  onSetTarget,
+  onSetRetentionTarget,
 }: {
   target: DetailTarget | null;
   onClose: () => void;
@@ -186,6 +279,8 @@ export function DetailsSheet({
   currency: CurrencySymbol;
   onPatchStep: (index: number, rate: number | null) => void;
   onPatchRetention: (rate: number | null) => void;
+  onSetTarget: (index: number, rate: number | null) => void;
+  onSetRetentionTarget: (rate: number | null) => void;
 }) {
   const money = (value: number | null | undefined) => formatMoney(value, currency);
   const step = target?.kind === "step" ? base.steps[target.index] : undefined;
@@ -219,10 +314,18 @@ export function DetailsSheet({
           ) : null}
         </dl>
 
+        {step.rateDefined ? (
+          <TargetControl
+            id={`target-step-${step.index}`}
+            title="What would good look like?"
+            current={step.rate}
+            target={step.target}
+            onSet={(rate) => onSetTarget(step.index, rate)}
+          />
+        ) : null}
         {step.target === null ? (
           <p className="border-l-4 border-brass pl-3 text-sm">
-            Add a target for this step in Your numbers and we'll show what it's worth. We never
-            guess a target.
+            Add a target for this step and we'll show what it's worth. We never guess one.
           </p>
         ) : step.isLeak && step.opportunity ? (
           <section className="space-y-2">
@@ -285,9 +388,20 @@ export function DetailsSheet({
             yours
           />
         </dl>
+        {input.retention !== null ? (
+          <TargetControl
+            id="target-retention"
+            title="What would good retention look like?"
+            current={input.retention}
+            target={input.retentionTarget}
+            onSet={onSetRetentionTarget}
+          />
+        ) : null}
         {value === null ? (
           <p className="border-l-4 border-brass pl-3 text-sm">
-            Add both current and target retention in Your numbers to see what this is worth.
+            {input.retention === null
+              ? "Add your monthly retention in Your numbers to see what this is worth."
+              : "Set a retention target above to see what this is worth."}
           </p>
         ) : value > 0 && input.retention !== null && input.retentionTarget !== null ? (
           <section className="space-y-2">

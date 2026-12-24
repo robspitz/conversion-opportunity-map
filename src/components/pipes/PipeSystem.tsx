@@ -14,6 +14,7 @@ import type { Patches } from "@/engine/patch";
 import { buildLayout, pipeOutline, rectAC, toXY, type PipeLayout } from "./layout";
 import { ParticleField, type Scene, type SprayEmitter } from "./particles";
 import { PatchSlider } from "./PatchSlider";
+import { RateBox } from "./RateBox";
 
 export type DetailTarget = { kind: "step"; index: number } | { kind: "retention" };
 
@@ -106,6 +107,7 @@ export function PipeSystem({
   currency,
   onPatchStep,
   onPatchRetention,
+  onSetTarget,
   onOpen,
 }: {
   input: FunnelInput;
@@ -117,6 +119,8 @@ export function PipeSystem({
   currency: CurrencySymbol;
   onPatchStep: (index: number, rate: number) => void;
   onPatchRetention: (rate: number) => void;
+  /** The user's own target for a step. Null removes it. */
+  onSetTarget: (index: number, rate: number | null) => void;
   onOpen: (target: DetailTarget) => void;
 }) {
   const holder = useRef<HTMLDivElement>(null);
@@ -125,6 +129,17 @@ export function PipeSystem({
   const [width, setWidth] = useState<number | null>(null);
   const [reduced, setReduced] = useState(false);
   const [landed, setLanded] = useState<Record<string, number>>({});
+  // The step whose target is being set right now, so its control stays put mid-drag.
+  const [settingTarget, setSettingTarget] = useState<number | null>(null);
+  const targetMode = (index: number) => {
+    const step = base.steps[index];
+    return (
+      step !== undefined &&
+      step.rateDefined &&
+      step.rate < 1 &&
+      (step.target === null || settingTarget === index)
+    );
+  };
 
   useEffect(() => {
     const element = holder.current;
@@ -271,7 +286,7 @@ export function PipeSystem({
   const tankInner = { top: tank.y + 6, bottom: tank.y + tank.h - 6 };
   const levelY = (share: number) =>
     tankInner.bottom - (tankInner.bottom - tankInner.top) * clamp(share, 0.08, 0.97);
-  const tankLevel = recurring && retentionNow !== null ? retentionNow : 0.6;
+  const tankLevel = recurring && retentionNow !== null ? retentionNow : 0.4;
 
   return (
     <div ref={holder} className="w-full">
@@ -616,7 +631,7 @@ export function PipeSystem({
                   {step.fromName}
                 </span>
                 <span className="block text-base">{count(step.usersIn)}</span>
-                <span className="block text-sm text-muted-foreground">
+                <span className="block truncate text-sm text-muted-foreground">
                   <span className={patched ? "font-semibold text-mint" : "text-foreground"}>
                     {step.rateDefined ? formatPercent(step.rate) : "–"}
                   </span>{" "}
@@ -628,7 +643,35 @@ export function PipeSystem({
                 </span>
               </span>
 
-              {leak ? (
+              {targetMode(unit.index) ? (
+                <span
+                  className="absolute block text-sm leading-snug"
+                  style={
+                    horizontal
+                      ? { left: 8, right: 8, top: 100 }
+                      : { ...info, top: unit.crack0 - unit.a0 - 10 }
+                  }
+                >
+                  {horizontal || today.target === null ? (
+                    <span className="block font-medium">What would good look like?</span>
+                  ) : (
+                    <span className="block font-medium">
+                      Good would be {formatPercent(today.target)}
+                    </span>
+                  )}
+                  {horizontal ? (
+                    <span className="block text-xs text-muted-foreground">
+                      {today.target === null
+                        ? "Your own target - the best you've hit, or are aiming for."
+                        : `Good would be ${formatPercent(today.target)}.${
+                            leak && leak.remaining > 0
+                              ? ` That gap is worth ${formatMoney(leak.remaining, currency)} a month.`
+                              : ""
+                          }`}
+                    </span>
+                  ) : null}
+                </span>
+              ) : leak ? (
                 <span
                   className="absolute block text-sm leading-snug"
                   style={
@@ -654,17 +697,6 @@ export function PipeSystem({
                     </span>
                   ) : null}
                 </span>
-              ) : today.target === null ? (
-                <span
-                  className="absolute block text-xs text-muted-foreground"
-                  style={
-                    horizontal
-                      ? { left: 8, right: 8, top: 100 }
-                      : { ...info, top: unit.crack0 - unit.a0 - 12 }
-                  }
-                >
-                  No target yet, so we can't say if this leaks.
-                </span>
               ) : null}
 
               <span
@@ -689,34 +721,114 @@ export function PipeSystem({
           );
         })}
 
-        {/* Patches. Each one drags sideways, so the page still scrolls up and down. */}
+        {/* Patches, each with an editable number. They drag sideways, so the page still scrolls. */}
         {layout.units.map((unit) => {
           const leak = stepLeaks[unit.index];
           const today = base.steps[unit.index];
-          if (!leak || !today) return null;
+          if (!today) return null;
           const id = `step-${unit.index}`;
+          const names = `${today.fromName} to ${today.toName}`;
+
+          if (targetMode(unit.index)) {
+            // "What would good look like?" The slider reaches to double today's rate; the box takes any figure.
+            const cap = Math.min(1, Math.max(today.rate * 2, today.rate + 0.05));
+            const fraction =
+              today.target === null
+                ? 0
+                : clamp((today.target - today.rate) / (cap - today.rate), 0, 1);
+            const grooveWidth = clamp(layout.unitLength - 16 - 86, 110, 250);
+            return (
+              <div key={`target-${unit.index}`}>
+                <PatchSlider
+                  variant="groove"
+                  clunk={false}
+                  text={{ idle: "Drag to set", moving: "Target", full: "Type for more" }}
+                  value={fraction}
+                  label={`Your target for ${names}`}
+                  valueText={
+                    today.target === null
+                      ? "No target set"
+                      : `Target ${formatPercent(today.target)}`
+                  }
+                  onChange={(next) =>
+                    onSetTarget(
+                      unit.index,
+                      next <= 0 ? null : today.rate + next * (cap - today.rate),
+                    )
+                  }
+                  onActiveChange={(active) =>
+                    setSettingTarget((current) =>
+                      active ? unit.index : current === unit.index ? null : current,
+                    )
+                  }
+                  style={
+                    horizontal
+                      ? { left: unit.a0 + 8, width: grooveWidth, top: 146, height: 44 }
+                      : { left: 132, right: 82, top: unit.crack0 + 20 }
+                  }
+                />
+                <RateBox
+                  label={`Your target conversion % for ${names}`}
+                  value={today.target}
+                  min={0}
+                  max={1}
+                  onChange={(rate) => onSetTarget(unit.index, rate)}
+                  onActiveChange={(active) =>
+                    setSettingTarget((current) =>
+                      active ? unit.index : current === unit.index ? null : current,
+                    )
+                  }
+                  style={
+                    horizontal
+                      ? { left: unit.a0 + 8 + grooveWidth + 8, width: 78, top: 146, height: 44 }
+                      : { right: 8, width: 68, top: unit.crack0 + 20, height: 48 }
+                  }
+                />
+              </div>
+            );
+          }
+
+          if (!leak) return null;
           return (
-            <PatchSlider
-              key={`patch-${unit.index}`}
-              variant={horizontal ? "pipe" : "groove"}
-              value={leak.fraction}
-              label={`Patch ${today.fromName} to ${today.toName}`}
-              valueText={`${formatPercent(leak.rate)} conversion, target ${formatPercent(leak.target)}`}
-              onChange={(fraction) =>
-                onPatchStep(unit.index, today.rate + fraction * (leak.target - today.rate))
-              }
-              onLand={() => land(id, unit.crack1)}
-              style={
-                horizontal
-                  ? {
-                      left: unit.crack0 - 22,
-                      width: unit.crack1 - unit.crack0 + 44,
-                      top: layout.axis - Math.max(24, unit.hIn + 14),
-                      height: Math.max(48, unit.hIn * 2 + 28),
-                    }
-                  : { left: 132, right: 8, top: unit.crack0 + 20 }
-              }
-            />
+            <div key={`patch-${unit.index}`}>
+              <PatchSlider
+                variant={horizontal ? "pipe" : "groove"}
+                value={leak.fraction}
+                label={`Patch ${names}`}
+                valueText={`${formatPercent(leak.rate)} conversion, target ${formatPercent(leak.target)}`}
+                onChange={(fraction) =>
+                  onPatchStep(unit.index, today.rate + fraction * (leak.target - today.rate))
+                }
+                onLand={() => land(id, unit.crack1)}
+                style={
+                  horizontal
+                    ? {
+                        left: unit.crack0 - 22,
+                        width: unit.crack1 - unit.crack0 + 44,
+                        top: layout.axis - Math.max(24, unit.hIn + 14),
+                        height: Math.max(48, unit.hIn * 2 + 28),
+                      }
+                    : { left: 132, right: 82, top: unit.crack0 + 20 }
+                }
+              />
+              <RateBox
+                label={`Patched conversion % for ${names}`}
+                value={leak.rate}
+                min={today.rate}
+                max={leak.target}
+                onChange={(rate) => onPatchStep(unit.index, rate)}
+                style={
+                  horizontal
+                    ? {
+                        left: unit.crack0 - 22,
+                        width: 84,
+                        top: layout.axis + layout.hMax + 10,
+                        height: 36,
+                      }
+                    : { right: 8, width: 68, top: unit.crack0 + 20, height: 48 }
+                }
+              />
+            </div>
           );
         })}
 
@@ -759,6 +871,11 @@ export function PipeSystem({
                 : "Repeat orders left blank, so treated as 0."}
             </span>
           )}
+          {recurring && input.retention !== null && input.retentionTarget === null ? (
+            <span className="mt-1 block text-sm">
+              What would good retention look like? Set it in Details.
+            </span>
+          ) : null}
           {retentionLeak ? (
             retentionLeak.fraction >= 1 ? (
               <span className="mt-1.5 flex items-center gap-1 text-sm font-semibold text-mint">
@@ -778,19 +895,35 @@ export function PipeSystem({
         </button>
 
         {retentionLeak && input.retention !== null ? (
-          <PatchSlider
-            variant="groove"
-            value={retentionLeak.fraction}
-            label="Patch retention"
-            valueText={`${formatPercent(retentionLeak.rate)} retention, target ${formatPercent(retentionLeak.target)}`}
-            onChange={(fraction) =>
-              onPatchRetention(
-                (input.retention ?? 0) + fraction * (retentionLeak.target - (input.retention ?? 0)),
-              )
-            }
-            onLand={() => land("retention", null)}
-            style={{ left: tank.x + 14, width: tank.w - 28, top: tank.y + tank.h - 64 }}
-          />
+          <>
+            <PatchSlider
+              variant="groove"
+              value={retentionLeak.fraction}
+              label="Patch retention"
+              valueText={`${formatPercent(retentionLeak.rate)} retention, target ${formatPercent(retentionLeak.target)}`}
+              onChange={(fraction) =>
+                onPatchRetention(
+                  (input.retention ?? 0) +
+                    fraction * (retentionLeak.target - (input.retention ?? 0)),
+                )
+              }
+              onLand={() => land("retention", null)}
+              style={{ left: tank.x + 14, width: tank.w - 28 - 86, top: tank.y + tank.h - 64 }}
+            />
+            <RateBox
+              label="Patched retention %"
+              value={retentionLeak.rate}
+              min={input.retention}
+              max={retentionLeak.target}
+              onChange={onPatchRetention}
+              style={{
+                left: tank.x + tank.w - 14 - 78,
+                width: 78,
+                top: tank.y + tank.h - 64,
+                height: 48,
+              }}
+            />
+          </>
         ) : null}
 
         {recurring && retentionNow !== null ? (

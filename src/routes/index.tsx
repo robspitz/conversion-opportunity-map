@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { Opening } from "@/components/Opening";
+import { QuickDiagnosis } from "@/components/QuickDiagnosis";
 import { Workbench } from "@/components/Workbench";
+import { useWorkspace } from "@/hooks/use-workspace";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const TITLE = "Growth Leak - find the leak in your funnel";
@@ -24,9 +27,12 @@ export const Route = createFileRoute("/")({
 });
 
 function Index() {
+  const workspace = useWorkspace();
   return (
     <main>
-      <Workbench />
+      {workspace.screen === "opening" ? <Opening workspace={workspace} /> : null}
+      {workspace.screen === "quiz" ? <QuickDiagnosis workspace={workspace} /> : null}
+      {workspace.screen === "workbench" ? <Workbench workspace={workspace} /> : null}
       <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
         <SiteFooter />
       </div>

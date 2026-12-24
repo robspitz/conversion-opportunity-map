@@ -51,3 +51,22 @@ export function applyPatches(input: FunnelInput, patches: Patches): FunnelInput 
   });
   return { ...input, stages, retention: clean.retention ?? input.retention };
 }
+
+/** Part-way between today (0) and the patches (1). Used for the before/after view. */
+export function scalePatches(input: FunnelInput, patches: Patches, share: number): Patches {
+  const clean = clampPatches(input, patches);
+  const t = Math.min(1, Math.max(0, share));
+  if (t >= 1) return clean;
+  const base = stepRates(input.stages.map((stage) => stage.count));
+  const rates: Record<number, number> = {};
+  for (const [key, rate] of Object.entries(clean.rates)) {
+    const index = Number(key);
+    const today = base[index] ?? 0;
+    if (t > 0) rates[index] = today + t * (rate - today);
+  }
+  const retention =
+    clean.retention !== null && input.retention !== null && t > 0
+      ? input.retention + t * (clean.retention - input.retention)
+      : null;
+  return { rates, retention };
+}

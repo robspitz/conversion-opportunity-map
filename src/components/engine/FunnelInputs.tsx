@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 
 import { SAMPLE_FORM } from "@/data/sample";
+import { getTemplate, TEMPLATES, type TemplateId } from "@/data/templates";
 import {
   MAX_STAGES,
   MIN_STAGES,
@@ -100,11 +101,16 @@ export function FunnelInputs({
   form,
   issues,
   isSample,
+  businessType,
+  onBusinessType,
   onUpdate,
 }: {
   form: FormState;
   issues: ValidationIssue[];
   isSample: boolean;
+  businessType: TemplateId;
+  /** Switches to that business type's default stages. */
+  onBusinessType: (type: TemplateId) => void;
   onUpdate: (next: FormState, sample?: boolean) => void;
 }) {
   const update = onUpdate;
@@ -148,6 +154,16 @@ export function FunnelInputs({
     update({ ...form, stages });
   };
 
+  const moveStage = (index: number, by: 1 | -1) => {
+    const stages = [...form.stages];
+    const a = stages[index];
+    const b = stages[index + by];
+    if (!a || !b) return;
+    stages[index] = b;
+    stages[index + by] = a;
+    update({ ...form, stages });
+  };
+
   const removeStage = (index: number) =>
     update({ ...form, stages: form.stages.filter((_, i) => i !== index) });
 
@@ -163,6 +179,7 @@ export function FunnelInputs({
     });
 
   const recurring = form.revenueModel === "recurring";
+  const priceNote = getTemplate(businessType).priceNote;
 
   return (
     <form className="space-y-6" onSubmit={(event) => event.preventDefault()} noValidate>
@@ -190,6 +207,27 @@ export function FunnelInputs({
           </ul>
         </div>
       ) : null}
+
+      <div>
+        <Label htmlFor="business-type">Kind of business</Label>
+        <Select value={businessType} onValueChange={(value) => onBusinessType(value as TemplateId)}>
+          <SelectTrigger id="business-type" className="mt-1">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {TEMPLATES.map((template) => (
+              <SelectItem key={template.id} value={template.id}>
+                {template.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Choosing one swaps in its usual stages. Your first and last figures carry over, the ones
+          in between start blank, and targets are cleared.
+        </p>
+        {priceNote ? <p className="mt-1 text-xs">{priceNote}</p> : null}
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -237,6 +275,28 @@ export function FunnelInputs({
               : null;
           return (
             <div key={stage.id} className="rounded-md border p-3">
+              <div className="mb-2 flex justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={index === 0}
+                  onClick={() => moveStage(index, -1)}
+                  aria-label={`Move ${stage.name || "stage"} earlier`}
+                >
+                  Move up
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={index === form.stages.length - 1}
+                  onClick={() => moveStage(index, 1)}
+                  aria-label={`Move ${stage.name || "stage"} later`}
+                >
+                  Move down
+                </Button>
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field
                   id={`name-${stage.id}`}
