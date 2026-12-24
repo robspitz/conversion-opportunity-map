@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
-import { EngineForm } from "@/components/engine/EngineForm";
+import { Workbench } from "@/components/Workbench";
 import { SiteFooter } from "@/components/SiteFooter";
 
 const TITLE = "Growth Leak - find the leak in your funnel";
@@ -25,16 +25,11 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8">
-      <header className="mb-8">
-        <h1 className="text-3xl font-bold">Growth Leak</h1>
-        <p className="mt-1">Find the leak. Calculate the opportunity. Fix what matters.</p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Phase 1: the engine. A plain form for checking the maths, before the pipes arrive.
-        </p>
-      </header>
-      <EngineForm />
-      <SiteFooter />
+    <main>
+      <Workbench />
+      <div className="mx-auto max-w-[1280px] px-4 sm:px-6">
+        <SiteFooter />
+      </div>
     </main>
   );
 }

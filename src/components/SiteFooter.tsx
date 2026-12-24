@@ -8,7 +8,7 @@ export function SiteFooter() {
   ].filter((product) => product.url !== "");
 
   return (
-    <footer className="mt-16 border-t py-6 text-sm text-muted-foreground">
+    <footer className="mt-16 border-t border-border py-6 text-sm text-muted-foreground">
       <p>
         {PORTFOLIO_URL ? (
           <a className="underline" href={PORTFOLIO_URL}>

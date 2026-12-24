@@ -10,13 +10,23 @@ import {
   type FunnelInput,
   type TrafficEquivalent,
 } from "@/engine";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 import { Tag } from "./Tag";
 
 const TWELVE_MONTH_LABEL = "12-month value of customers won over the next year";
 
-function trafficSentence(traffic: TrafficEquivalent | null, currency: CurrencySymbol): string | null {
+export function trafficSentence(
+  traffic: TrafficEquivalent | null,
+  currency: CurrencySymbol,
+): string | null {
   if (!traffic || traffic.share === null || traffic.extraVisitors === null) return null;
   const lead = `Fixing this is like buying ${formatPercent(traffic.share, 0)} more traffic (${formatNumber(traffic.extraVisitors)} extra visitors a month).`;
   const cost =
@@ -35,7 +45,9 @@ function Figure({ label, value, note }: { label: string; value: string; note?: s
       </dt>
       <dd className="text-right font-semibold tabular-nums">
         {value}
-        {note ? <span className="block text-xs font-normal text-muted-foreground">{note}</span> : null}
+        {note ? (
+          <span className="block text-xs font-normal text-muted-foreground">{note}</span>
+        ) : null}
       </dd>
     </div>
   );
@@ -50,7 +62,8 @@ export function Results({
   analysis: Analysis;
   currency: CurrencySymbol;
 }) {
-  const money = (value: number | null | undefined, decimals = 0) => formatMoney(value, currency, decimals);
+  const money = (value: number | null | undefined, decimals = 0) =>
+    formatMoney(value, currency, decimals);
   const basisNote =
     analysis.twelveMonth.basis === "first-payments"
       ? "First payments only, excludes renewals."
@@ -72,7 +85,12 @@ export function Results({
             label="Cost per customer"
             value={money(analysis.costPerCustomer, 2)}
             {...(analysis.costPerCustomer === null
-              ? { note: input.spend === null ? "Add acquisition spend to see this." : "No customers yet." }
+              ? {
+                  note:
+                    input.spend === null
+                      ? "Add acquisition spend to see this."
+                      : "No customers yet.",
+                }
               : {})}
           />
           <Figure
@@ -121,15 +139,21 @@ export function Results({
                   <TableCell>
                     {step.fromName} to {step.toName}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(step.usersIn, 2)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(step.usersOut, 2)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(step.usersIn, 2)}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(step.usersOut, 2)}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {step.rateDefined ? formatPercent(step.rate) : "–"}
                   </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {step.target === null ? "Not set" : formatPercent(step.target)}
                   </TableCell>
-                  <TableCell className="text-right tabular-nums">{formatNumber(step.usersLost, 2)}</TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {formatNumber(step.usersLost, 2)}
+                  </TableCell>
                   <TableCell className="text-right tabular-nums">
                     {step.target === null ? "–" : formatNumber(step.usersLostToGap, 2)}
                   </TableCell>
@@ -168,15 +192,21 @@ export function Results({
             {analysis.leaks.map((leak) => {
               const traffic = trafficSentence(leak.traffic, currency);
               return (
-                <li key={leak.kind === "step" ? `step-${leak.stepIndex}` : "retention"} className="rounded-md border p-4">
+                <li
+                  key={leak.kind === "step" ? `step-${leak.stepIndex}` : "retention"}
+                  className="rounded-md border p-4"
+                >
                   <h3 className="font-semibold">
                     {leak.rank === null ? "" : `${leak.rank}. `}
-                    {leak.name}: {formatPercent(leak.currentRate)} now, {formatPercent(leak.targetRate)} target
+                    {leak.name}: {formatPercent(leak.currentRate)} now,{" "}
+                    {formatPercent(leak.targetRate)} target
                   </h3>
                   <dl className="mt-2 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-3">
                     <div>
                       <dt className="text-muted-foreground">Extra customers a month</dt>
-                      <dd className="font-medium tabular-nums">{formatNumber(leak.extraCustomers, 2)}</dd>
+                      <dd className="font-medium tabular-nums">
+                        {formatNumber(leak.extraCustomers, 2)}
+                      </dd>
                     </div>
                     <div>
                       <dt className="text-muted-foreground">Monthly uplift</dt>
@@ -201,9 +231,15 @@ export function Results({
             Every funnel fix together
           </h2>
           <dl className="mt-2">
-            <Figure label="Extra customers a month" value={formatNumber(analysis.combinedFunnel.extraCustomers, 2)} />
+            <Figure
+              label="Extra customers a month"
+              value={formatNumber(analysis.combinedFunnel.extraCustomers, 2)}
+            />
             <Figure label="Monthly uplift" value={money(analysis.combinedFunnel.monthlyUplift)} />
-            <Figure label="12-month value" value={money(analysis.combinedFunnel.twelveMonthUplift)} />
+            <Figure
+              label="12-month value"
+              value={money(analysis.combinedFunnel.twelveMonthUplift)}
+            />
             {analysis.combinedWithRetention ? (
               <Figure
                 label="12-month value, with the retention fix as well"
