@@ -90,7 +90,7 @@ export function Choice<T extends string | number>({
 
 export function CategoryBadge({ category }: { category: PriorityCategory }) {
   return (
-    <span className="rounded-sm border border-brass px-1.5 py-0.5 text-xs font-medium text-brass">
+    <span className="whitespace-nowrap rounded-sm border border-brass px-1.5 py-0.5 text-xs font-medium text-brass">
       {CATEGORY_LABELS[category]}
     </span>
   );
