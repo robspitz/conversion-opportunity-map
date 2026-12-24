@@ -4,6 +4,8 @@ You're getting traffic. You're getting signups. So where's your growth disappear
 
 **Live demo:** https://growthleak.robspitz.com
 
+[![Growth Leak screenshot](https://growthleak.robspitz.com/__l5e/og-image/RhystT80vxk2K0fS18-ejp1oZUD5sw0Vm5d6rq0Nv4w/lovp_0ap9d34r4s82htens68snr432j/12576c5e8f82d59e43fc035b23d8f6f9_1798114179961.png)](https://growthleak.robspitz.com)
+
 Growth Leak visualises your funnel as a set of leaking pipes. Normal drop-off drains calmly through an overflow. But where a step converts below your own target, the pipe cracks and sprays money - and the spray is sized by money lost, not users lost. That is the whole point: the biggest drop is often not the biggest problem. In the sample company, visitor-to-signup loses 38,000 people, but activation is the leak worth fixing first.
 
 Drag brass patches over the cracks to see what each fix is worth, play the one-sprint prioritisation game with 5 effort points, and get a diagnosis report with the first experiment to run.
