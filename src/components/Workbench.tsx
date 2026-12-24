@@ -1,6 +1,8 @@
 import { Droplets, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
+import { LeakDetails } from "@/components/fix/LeakDetails";
+import { Sprint } from "@/components/fix/Sprint";
 import { FunnelInputs } from "@/components/engine/FunnelInputs";
 import { Results } from "@/components/engine/Results";
 import { Tag } from "@/components/engine/Tag";
@@ -396,67 +398,9 @@ export function Workbench({ workspace }: { workspace: Workspace }) {
         </dl>
       </div>
 
-      <section aria-labelledby="leaks-heading" className="mt-10 max-w-3xl">
-        <h2 id="leaks-heading" className="font-display text-2xl font-semibold">
-          {viewing > 0 ? "What's still leaking" : "Your leaks"}
-        </h2>
-        {live.ranked ? (
-          <p className="mt-1 text-sm text-muted-foreground">
-            Ranked by {live.rankBasis === "twelve-month" ? "12-month value" : "monthly uplift"}.
-            Spray size in the pipes always shows monthly money lost.
-          </p>
-        ) : (
-          <p role="status" className="mt-1 border-l-4 border-brass pl-3 text-sm">
-            Add a target for each step and we'll rank your leaks by value.
-            {live.leaks.length > 0 ? " Until then these are in funnel order, not ranked." : ""}
-          </p>
-        )}
-        {live.leaks.length === 0 ? (
-          live.allTargetsSet ? (
-            <p className="mt-3">No leaks. Every step meets its target.</p>
-          ) : null
-        ) : (
-          <ol className="mt-3 divide-y divide-border border-y border-border">
-            {live.leaks.map((leak) => (
-              <li key={leak.kind === "step" ? `step-${leak.stepIndex}` : "retention"}>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setDetail(
-                      leak.kind === "step" && leak.stepIndex !== null
-                        ? { kind: "step", index: leak.stepIndex }
-                        : { kind: "retention" },
-                    )
-                  }
-                  className="grid w-full cursor-pointer grid-cols-[2rem_minmax(0,1fr)_auto] items-baseline gap-x-3 py-3 text-left outline-offset-2 hover:bg-surface/60 focus-visible:outline-2 focus-visible:outline-mint"
-                >
-                  <span className="font-display text-2xl font-bold text-brass">
-                    {leak.rank ?? "-"}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium">{leak.name}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {formatPercent(leak.currentRate)} now, {formatPercent(leak.targetRate)} target
-                    </span>
-                  </span>
-                  <span className="text-right">
-                    <span className="flex items-center justify-end gap-1 font-semibold text-coral">
-                      <Droplets aria-hidden className="size-4 shrink-0" />
-                      <span className="sr-only">Leak:</span>
-                      {leak.monthlyUplift === null
-                        ? "No monthly figure"
-                        : `${money(leak.monthlyUplift)} a month`}
-                    </span>
-                    <span className="block text-sm text-muted-foreground">
-                      {money(leak.twelveMonthValue)} over 12 months
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <Sprint workspace={workspace} onChange={() => setShowBefore(false)} />
+
+      <LeakDetails workspace={workspace} onShowOnPipes={setDetail} />
 
       <ScenarioCompare workspace={workspace} />
 

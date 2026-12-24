@@ -255,8 +255,8 @@ export function FunnelInputs({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="£">£</SelectItem>
               <SelectItem value="$">$</SelectItem>
+              <SelectItem value="£">£</SelectItem>
               <SelectItem value="€">€</SelectItem>
             </SelectContent>
           </Select>

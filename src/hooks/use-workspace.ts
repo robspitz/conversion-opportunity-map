@@ -11,6 +11,7 @@ import {
   type FunnelInput,
 } from "@/engine";
 import { clampPatches, NO_PATCHES, type Patches } from "@/engine/patch";
+import { DEFAULT_FIX_SETTINGS, type FixSettings } from "@/engine/priority";
 import { applyTemplate } from "@/journey/quick";
 import {
   clearWork,
@@ -34,6 +35,7 @@ export function useWorkspace() {
   const [businessType, setBusinessType] = useState<TemplateId>("saas");
   const [rawPatches, setRawPatches] = useState<Patches>(NO_PATCHES);
   const [scenarios, setScenarios] = useState<SavedScenario[]>([]);
+  const [fixById, setFixById] = useState<Record<string, FixSettings>>({});
   const [loaded, setLoaded] = useState(false);
   const [storageOk, setStorageOk] = useState(true);
 
@@ -49,6 +51,7 @@ export function useWorkspace() {
       setBusinessType(saved.businessType);
       setRawPatches(saved.patches);
       setScenarios(saved.scenarios);
+      setFixById(saved.fixSettings ?? {});
       if (!saved.isSample) setScreen("workbench");
     }
     setLoaded(true);
@@ -65,9 +68,10 @@ export function useWorkspace() {
         isSample,
         patches: rawPatches,
         scenarios,
+        fixSettings: fixById,
       }),
     );
-  }, [loaded, form, validForm, businessType, isSample, rawPatches, scenarios]);
+  }, [loaded, form, validForm, businessType, isSample, rawPatches, scenarios, fixById]);
 
   // Keep the last valid result on screen while an input is invalid.
   const update = useCallback(
@@ -92,6 +96,46 @@ export function useWorkspace() {
   const patches = useMemo(() => clampPatches(validInput, rawPatches), [validInput, rawPatches]);
   const base = useMemo(() => analyse(validInput), [validInput]);
   const currency: CurrencySymbol = validForm.currency;
+
+  // Effort, confidence and speed are stored against the stage, so they survive a reorder.
+  const fixId = useCallback(
+    (key: string): string =>
+      key === "retention"
+        ? key
+        : (validForm.stages[Number(key.replace("step-", "")) + 1]?.id ?? key),
+    [validForm.stages],
+  );
+  /** Keyed by leak: "step-0", "step-1" ... and "retention". */
+  const fixSettings = useMemo(() => {
+    const result: Record<string, FixSettings> = {};
+    validForm.stages.forEach((stage, index) => {
+      const own = fixById[stage.id];
+      if (index > 0 && own) result[`step-${index - 1}`] = own;
+    });
+    const retention = fixById["retention"];
+    if (retention) result["retention"] = retention;
+    return result;
+  }, [validForm.stages, fixById]);
+
+  const setFixSetting = (key: string, change: Partial<FixSettings>) => {
+    const id = fixId(key);
+    setFixById((current) => ({
+      ...current,
+      [id]: { ...DEFAULT_FIX_SETTINGS, ...current[id], ...change },
+    }));
+  };
+
+  /** Patch exactly these leaks to their targets, and nothing else. */
+  const placeSprint = (keys: readonly string[]) => {
+    const rates: Record<number, number> = {};
+    let retention: number | null = null;
+    for (const leak of base.leaks) {
+      if (leak.kind === "step" && leak.stepIndex !== null) {
+        if (keys.includes(`step-${leak.stepIndex}`)) rates[leak.stepIndex] = leak.targetRate;
+      } else if (keys.includes("retention")) retention = leak.targetRate;
+    }
+    setRawPatches({ rates, retention });
+  };
 
   const patchStep = useCallback((index: number, rate: number | null) => {
     setRawPatches((current) => {
@@ -155,6 +199,7 @@ export function useWorkspace() {
     setBusinessType("saas");
     setRawPatches(NO_PATCHES);
     setScenarios([]);
+    setFixById({});
     setScreen("opening");
   };
 
@@ -172,6 +217,9 @@ export function useWorkspace() {
     base,
     storageOk,
     update,
+    fixSettings,
+    setFixSetting,
+    placeSprint,
     patchStep,
     patchRetention,
     setTarget,

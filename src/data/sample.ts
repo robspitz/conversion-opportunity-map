@@ -17,7 +17,7 @@ export const SAMPLE_INPUT: FunnelInput = {
 };
 
 export const SAMPLE_FORM: FormState = {
-  currency: "£",
+  currency: "$",
   revenueModel: "recurring",
   stages: [
     { id: "visitors", name: "Visitors", count: "40000", target: "", stepType: "interest" },

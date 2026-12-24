@@ -13,8 +13,8 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { CAUSES, LEAK_TYPE_LABELS, type LeakType } from "@/data/causes";
-import { EXPERIMENTS } from "@/data/experiments";
+import { LeakAdvice } from "@/components/fix/LeakAdvice";
+import { LEAK_TYPE_LABELS } from "@/data/causes";
 import {
   formatMoney,
   formatNumber,
@@ -210,43 +210,6 @@ function TargetControl({
   );
 }
 
-function Advice({ type }: { type: LeakType }) {
-  const causes = CAUSES[type];
-  return (
-    <>
-      <section>
-        <h3 className="font-display text-base font-semibold">Possible causes</h3>
-        <p className="text-xs text-muted-foreground">
-          Possibilities to rule in or out, not a diagnosis.
-        </p>
-        <ul className="mt-1 list-disc pl-5 text-sm">
-          {causes.possibleCauses.map((cause) => (
-            <li key={cause}>It could be: {cause.toLowerCase()}</li>
-          ))}
-        </ul>
-      </section>
-      <section>
-        <h3 className="font-display text-base font-semibold">Check first</h3>
-        <p className="mt-1 text-sm">{causes.checkFirst}</p>
-      </section>
-      <section>
-        <h3 className="font-display text-base font-semibold">Experiments to try</h3>
-        <ul className="mt-1 divide-y divide-border">
-          {EXPERIMENTS.filter((experiment) => experiment.type === type).map((experiment) => (
-            <li key={experiment.name} className="py-2 text-sm">
-              <p className="font-medium">
-                {experiment.name}{" "}
-                <span className="font-normal text-muted-foreground">- {experiment.difficulty}</span>
-              </p>
-              <p className="text-muted-foreground">{experiment.hypothesis}.</p>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </>
-  );
-}
-
 function LeakBadge({ children }: { children: ReactNode }) {
   return (
     <p className="flex items-center gap-1.5 text-sm font-semibold text-coral">
@@ -362,7 +325,14 @@ export function DetailsSheet({
           </p>
         )}
 
-        {step.target !== null && step.isLeak ? <Advice type={step.stepType} /> : null}
+        {step.target !== null && step.isLeak ? (
+          <LeakAdvice
+            target={{ kind: "step", index: step.index }}
+            input={input}
+            analysis={base}
+            currency={currency}
+          />
+        ) : null}
       </>
     );
   } else if (target?.kind === "retention") {
@@ -426,7 +396,14 @@ export function DetailsSheet({
             Retention meets its target. No leak here.
           </p>
         )}
-        {value !== null && value > 0 ? <Advice type="retention" /> : null}
+        {value !== null && value > 0 ? (
+          <LeakAdvice
+            target={{ kind: "retention" }}
+            input={input}
+            analysis={base}
+            currency={currency}
+          />
+        ) : null}
       </>
     ) : (
       <dl>

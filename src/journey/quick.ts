@@ -22,7 +22,7 @@ export interface QuickAnswers {
 
 export const EMPTY_ANSWERS: QuickAnswers = {
   template: "saas",
-  currency: "£",
+  currency: "$",
   visitors: "",
   firstStep: "",
   customers: "",

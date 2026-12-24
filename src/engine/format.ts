@@ -23,3 +23,9 @@ export function formatPercent(fraction: number | null | undefined, maxDecimals =
   if (!usable(fraction)) return DASH;
   return `${formatNumber(fraction * 100, maxDecimals)}%`;
 }
+
+/** A rate as plain percentage digits for links and copied text: 0.05 becomes "5". */
+export function formatRateDigits(fraction: number | null | undefined, maxDecimals = 2): string {
+  if (!usable(fraction)) return "";
+  return String(Number((fraction * 100).toFixed(maxDecimals)));
+}

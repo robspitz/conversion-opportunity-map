@@ -50,15 +50,15 @@ describe("opening counter", () => {
 
 describe("presets as patches", () => {
   it.each([
-    { id: "careful", shown: "£996" },
-    { id: "solid", shown: "£2,085" },
-    { id: "full", shown: "£4,560" },
+    { id: "careful", shown: "$996" },
+    { id: "solid", shown: "$2,085" },
+    { id: "full", shown: "$4,560" },
   ])("$id gives about $shown a month on the sample", ({ id, shown }) => {
     const preset = PRESETS.find((item) => item.id === id);
     const rates = presetRates(SAMPLE_INPUT, preset?.fraction ?? 0);
     const live = analyse(applyPatches(SAMPLE_INPUT, { rates, retention: null }));
-    expect(formatMoney(live.monthlyRevenue - 6000, "£")).toBe(shown);
-    expect(formatMoney(runScenario(SAMPLE_INPUT, { rates }).monthlyUplift, "£")).toBe(shown);
+    expect(formatMoney(live.monthlyRevenue - 6000, "$")).toBe(shown);
+    expect(formatMoney(runScenario(SAMPLE_INPUT, { rates }).monthlyUplift, "$")).toBe(shown);
   });
 
   it("before/after blends between today and the patches", () => {

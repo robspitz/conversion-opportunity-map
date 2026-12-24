@@ -49,13 +49,13 @@ describe("section 4 test case: the sample company", () => {
     expect(analysis.overallConversion).toBeCloseTo(0.003, 12);
   });
 
-  it("monthly new-customer revenue is £6,000", () => {
+  it("monthly new-customer revenue is $6,000", () => {
     expect(analysis.monthlyRevenue).toBeCloseTo(6000, 9);
-    expect(formatMoney(analysis.monthlyRevenue, "£")).toBe("£6,000");
+    expect(formatMoney(analysis.monthlyRevenue, "$")).toBe("$6,000");
   });
 
-  it("cost per customer is £666.67", () => {
-    expect(formatMoney(analysis.costPerCustomer, "£", 2)).toBe("£666.67");
+  it("cost per customer is $666.67", () => {
+    expect(formatMoney(analysis.costPerCustomer, "$", 2)).toBe("$666.67");
   });
 
   it("health score is 57", () => {
@@ -64,30 +64,30 @@ describe("section 4 test case: the sample company", () => {
   });
 
   it.each([
-    { fix: "Activation to 40%", step: 1, customers: 40, monthly: 2000, year: "£110,837" },
-    { fix: "Signup to 6%", step: 0, customers: 24, monthly: 1200, year: "£66,502" },
-    { fix: "Paid to 22%", step: 2, customers: 12, monthly: 600, year: "£33,251" },
+    { fix: "Activation to 40%", step: 1, customers: 40, monthly: 2000, year: "$110,837" },
+    { fix: "Signup to 6%", step: 0, customers: 24, monthly: 1200, year: "$66,502" },
+    { fix: "Paid to 22%", step: 2, customers: 12, monthly: 600, year: "$33,251" },
   ])("$fix", ({ step, customers, monthly, year }) => {
     const leak = leakFor(analysis, step);
     expect(leak.extraCustomers).toBeCloseTo(customers, 9);
     expect(leak.monthlyUplift).toBeCloseTo(monthly, 9);
-    expect(formatMoney(leak.twelveMonthValue, "£")).toBe(year);
+    expect(formatMoney(leak.twelveMonthValue, "$")).toBe(year);
   });
 
-  it("retention to 92% is worth £22,100 over 12 months", () => {
-    expect(formatMoney(analysis.retentionOpportunity, "£")).toBe("£22,100");
+  it("retention to 92% is worth $22,100 over 12 months", () => {
+    expect(formatMoney(analysis.retentionOpportunity, "$")).toBe("$22,100");
     const leak = leakFor(analysis, null);
     expect(leak.kind).toBe("retention");
     expect(leak.extraCustomers).toBeNull();
     expect(leak.monthlyUplift).toBeNull();
-    expect(formatMoney(leak.twelveMonthValue, "£")).toBe("£22,100");
+    expect(formatMoney(leak.twelveMonthValue, "$")).toBe("$22,100");
   });
 
-  it("all three funnel fixes: 91.2 customers, £4,560 a month, £252,709 over 12 months", () => {
+  it("all three funnel fixes: 91.2 customers, $4,560 a month, $252,709 over 12 months", () => {
     const combined = analysis.combinedFunnel as ScenarioResult;
     expect(combined.extraCustomers).toBeCloseTo(91.2, 9);
     expect(combined.monthlyUplift).toBeCloseTo(4560, 9);
-    expect(formatMoney(combined.twelveMonthUplift, "£")).toBe("£252,709");
+    expect(formatMoney(combined.twelveMonthUplift, "$")).toBe("$252,709");
   });
 
   it("the combined figure is recalculated, not a sum of the parts", () => {
@@ -97,10 +97,10 @@ describe("section 4 test case: the sample company", () => {
     expect(combined.monthlyUplift).toBeGreaterThan(sum);
   });
 
-  it("the activation fix equals 13,333 extra visitors, or £26,667 of traffic a month", () => {
+  it("the activation fix equals 13,333 extra visitors, or $26,667 of traffic a month", () => {
     const traffic = leakFor(analysis, 1).traffic;
     expect(formatNumber(traffic?.extraVisitors)).toBe("13,333");
-    expect(formatMoney(traffic?.monthlyCost, "£")).toBe("£26,667");
+    expect(formatMoney(traffic?.monthlyCost, "$")).toBe("$26,667");
     expect(formatPercent(traffic?.share, 0)).toBe("33%");
   });
 
@@ -136,13 +136,13 @@ describe("section 4 test case: the sample company", () => {
 
 describe("section 10 presets against the sample", () => {
   it.each([
-    { name: "Careful", fraction: 0.25, shown: "£996", exact: 995.625 },
-    { name: "Solid", fraction: 0.5, shown: "£2,085", exact: 2085 },
-    { name: "Full fix", fraction: 1, shown: "£4,560", exact: 4560 },
+    { name: "Careful", fraction: 0.25, shown: "$996", exact: 995.625 },
+    { name: "Solid", fraction: 0.5, shown: "$2,085", exact: 2085 },
+    { name: "Full fix", fraction: 1, shown: "$4,560", exact: 4560 },
   ])("$name gives about $shown a month", ({ fraction, shown, exact }) => {
     const result = runScenario(SAMPLE_INPUT, { rates: presetRates(SAMPLE_INPUT, fraction) });
     expect(result.monthlyUplift).toBeCloseTo(exact, 9);
-    expect(formatMoney(result.monthlyUplift, "£")).toBe(shown);
+    expect(formatMoney(result.monthlyUplift, "$")).toBe(shown);
   });
 
   it("never moves a rate beyond its target", () => {
@@ -158,18 +158,18 @@ describe("combined funnel and retention scenario", () => {
   const combined = analysis.combinedWithRetention as ScenarioResult;
 
   it("recalculates customers and retention together, once", () => {
-    // 211.2 customers a month at £50, valued at 92% retention, less today's value.
+    // 211.2 customers a month at $50, valued at 92% retention, less today's value.
     const expected = 211.2 * 50 * kFactor(0.92) - 120 * 50 * kFactor(0.9);
     expect(combined.customers).toBeCloseTo(211.2, 9);
     expect(combined.monthlyUplift).toBeCloseTo(4560, 9);
     expect(combined.twelveMonthUplift).toBeCloseTo(expected, 6);
-    expect(formatMoney(combined.twelveMonthUplift, "£")).toBe("£291,606");
+    expect(formatMoney(combined.twelveMonthUplift, "$")).toBe("$291,606");
   });
 
   it("is not the funnel figure plus the retention figure", () => {
     const funnel = (analysis.combinedFunnel as ScenarioResult).twelveMonthUplift;
     const naiveSum = funnel + (analysis.retentionOpportunity ?? 0);
-    expect(formatMoney(naiveSum, "£")).toBe("£274,809");
+    expect(formatMoney(naiveSum, "$")).toBe("$274,809");
     expect(combined.twelveMonthUplift).toBeGreaterThan(naiveSum);
   });
 
@@ -197,7 +197,7 @@ describe("edge cases", () => {
     expect(analysis.steps[1]?.rate).toBe(0);
     expect(leakFor(analysis, 0).traffic?.share).toBeNull();
     expect(leakFor(analysis, 0).traffic?.extraVisitors).toBeNull();
-    expect(formatMoney(analysis.costPerCustomer, "£", 2)).toBe("–");
+    expect(formatMoney(analysis.costPerCustomer, "$", 2)).toBe("–");
   });
 
   it("zero paying customers only: fixes still have a value, traffic equivalent does not", () => {
@@ -410,7 +410,7 @@ describe("validation", () => {
 describe("display formatting", () => {
   it("never prints NaN or Infinity", () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, null, undefined]) {
-      expect(formatMoney(bad, "£")).toBe("–");
+      expect(formatMoney(bad, "$")).toBe("–");
       expect(formatNumber(bad)).toBe("–");
       expect(formatPercent(bad)).toBe("–");
     }

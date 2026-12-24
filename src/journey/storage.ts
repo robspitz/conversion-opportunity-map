@@ -4,8 +4,9 @@ import type { TemplateId } from "@/data/templates";
 import { TEMPLATES } from "@/data/templates";
 import type { FormState } from "@/engine";
 import type { Patches } from "@/engine/patch";
+import type { FixSettings } from "@/engine/priority";
 
-export const STORAGE_KEY = "growth-leak:v1";
+export const STORAGE_KEY = "growth-leak:v2";
 export const MAX_SCENARIOS = 3;
 
 export interface SavedScenario {
@@ -23,6 +24,8 @@ export interface SavedWork {
   isSample: boolean;
   patches: Patches;
   scenarios: SavedScenario[];
+  /** Effort, confidence and speed for each leak, keyed by stage id or "retention". */
+  fixSettings?: Record<string, FixSettings>;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -42,6 +45,23 @@ const isPatches = (value: unknown): value is Patches =>
   isRecord(value) &&
   isRecord(value["rates"]) &&
   (value["retention"] === null || typeof value["retention"] === "number");
+
+const CONFIDENCES = ["guess", "some", "proven"] as const;
+const SPEEDS = ["fast", "medium", "slow"] as const;
+
+function parseFixSettings(value: unknown): Record<string, FixSettings> {
+  const result: Record<string, FixSettings> = {};
+  if (!isRecord(value)) return result;
+  for (const [key, item] of Object.entries(value)) {
+    if (!isRecord(item)) continue;
+    const effort = item["effort"];
+    const confidence = CONFIDENCES.find((option) => option === item["confidence"]);
+    const speed = SPEEDS.find((option) => option === item["speed"]);
+    if (typeof effort !== "number" || !Number.isFinite(effort) || !confidence || !speed) continue;
+    result[key] = { effort: Math.min(5, Math.max(1, Math.round(effort))), confidence, speed };
+  }
+  return result;
+}
 
 /** Reads saved work. Returns null when there is none or it cannot be trusted. */
 export function parseSavedWork(text: string | null): SavedWork | null {
@@ -69,6 +89,7 @@ export function parseSavedWork(text: string | null): SavedWork | null {
       isSample: data["isSample"] === true,
       patches: data["patches"],
       scenarios: scenarios.slice(0, MAX_SCENARIOS),
+      fixSettings: parseFixSettings(data["fixSettings"]),
     };
   } catch {
     return null;

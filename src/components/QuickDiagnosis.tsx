@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/utils";
 
 const TOTAL = 6;
-const CURRENCIES: CurrencySymbol[] = ["£", "$", "€"];
+const CURRENCIES: CurrencySymbol[] = ["$", "£", "€"];
 
 const numberOf = (text: string) => {
   const parsed = parseNumber(text);

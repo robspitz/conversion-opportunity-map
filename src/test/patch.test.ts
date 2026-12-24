@@ -26,13 +26,13 @@ describe("patches", () => {
     const live = analyse(applyPatches(SAMPLE_INPUT, { rates, retention: null }));
     const scenario = runScenario(SAMPLE_INPUT, { rates });
     expect(live.customers).toBeCloseTo(scenario.customers, 9);
-    expect(formatMoney(scenario.monthlyUplift, "£")).toBe("£2,085");
+    expect(formatMoney(scenario.monthlyUplift, "$")).toBe("$2,085");
   });
 
   it("a half patch leaves half the gap still leaking", () => {
     const live = analyse(applyPatches(SAMPLE_INPUT, { rates: { 1: 0.35 }, retention: null }));
     expect(live.steps[1]?.isLeak).toBe(true);
-    // 2,000 signups x (40% - 35%) x 20% x £50.
+    // 2,000 signups x (40% - 35%) x 20% x $50.
     expect(live.steps[1]?.opportunity?.monthlyUplift).toBeCloseTo(1000, 9);
   });
 
