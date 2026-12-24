@@ -190,9 +190,11 @@ describe("Worth It? link and copy", () => {
     metric: "Signups to Activated conversion",
     currentRate: 0.3,
     targetRate: 0.4,
+    monthlyVisitors: 2000,
+    revenuePerCustomer: 50,
   };
 
-  it("puts the name, metric and rates after the #", () => {
+  it("puts the name, metric, rates, step traffic and monthly customer price after the #", () => {
     const url = worthItUrl(WORTH_IT_URL, brief);
     expect(url?.startsWith("https://worthit.robspitz.com#")).toBe(true);
     const params = new URLSearchParams(url?.split("#")[1]);
@@ -200,14 +202,35 @@ describe("Worth It? link and copy", () => {
     expect(params.get("metric")).toBe("Signups to Activated conversion");
     expect(params.get("current")).toBe("30");
     expect(params.get("target")).toBe("40");
-    expect([...params.keys()]).toHaveLength(4);
+    expect(params.get("monthlyVisitors")).toBe("2000");
+    expect(params.get("revenuePerCustomer")).toBe("50");
+    expect([...params.keys()]).toEqual(["experiment", "metric", "current", "target", "monthlyVisitors", "revenuePerCustomer"]);
   });
 
-  it("leaves out revenue figures", () => {
+  it("leaves out all other revenue figures, and keeps copied text revenue-free", () => {
     const text = `${worthItUrl(WORTH_IT_URL, brief)}\n${experimentText(brief, null)}`;
     expect(text).not.toMatch(/[$£€]/);
     expect(text).not.toContain("6000");
     expect(text).not.toContain("80000");
+    expect(experimentText(brief, null)).not.toContain("50");
+  });
+
+  it("omits unknown monthly price and preserves zero and fractional step traffic", () => {
+    for (const monthlyVisitors of [0, 123.45]) {
+      const url = worthItUrl(WORTH_IT_URL, { ...brief, monthlyVisitors, revenuePerCustomer: null });
+      const params = new URLSearchParams(url?.split("#")[1]);
+      expect(params.get("monthlyVisitors")).toBe(String(monthlyVisitors));
+      expect(params.has("revenuePerCustomer")).toBe(false);
+    }
+  });
+
+  it("never passes non-finite or invalid traffic or price", () => {
+    for (const value of [NaN, Infinity, -1]) {
+      const url = worthItUrl(WORTH_IT_URL, { ...brief, monthlyVisitors: value, revenuePerCustomer: value });
+      const params = new URLSearchParams(url?.split("#")[1]);
+      expect(params.has("monthlyVisitors")).toBe(false);
+      expect(params.has("revenuePerCustomer")).toBe(false);
+    }
   });
 
   it("hides the link when the address isn't set", () => {

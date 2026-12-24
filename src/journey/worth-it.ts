@@ -1,5 +1,6 @@
 // Hands an experiment to the Worth It? app, and builds the text for "Copy experiment".
-// Rates only: revenue figures never go in the link or the copied text.
+// The explicit handoff includes step traffic and monthly customer price only.
+// Copied experiment text remains revenue-free.
 import type { Experiment } from "@/data/experiments";
 import { formatPercent, formatRateDigits } from "@/engine/format";
 
@@ -9,6 +10,10 @@ export interface ExperimentBrief {
   metric: string;
   currentRate: number;
   targetRate: number;
+  /** Monthly users entering this step, not site-wide traffic. */
+  monthlyVisitors: number;
+  /** Monthly price only; unknown for a one-off order. */
+  revenuePerCustomer: number | null;
 }
 
 /** Everything travels after the #, so it is never sent to a server. Null when the link isn't set. */
@@ -21,6 +26,12 @@ export function worthItUrl(baseUrl: string, brief: ExperimentBrief): string | nu
     current: formatRateDigits(brief.currentRate),
     target: formatRateDigits(brief.targetRate),
   });
+  if (Number.isFinite(brief.monthlyVisitors) && brief.monthlyVisitors >= 0) {
+    params.set("monthlyVisitors", String(brief.monthlyVisitors));
+  }
+  if (brief.revenuePerCustomer !== null && Number.isFinite(brief.revenuePerCustomer) && brief.revenuePerCustomer > 0) {
+    params.set("revenuePerCustomer", String(brief.revenuePerCustomer));
+  }
   return `${base.replace(/#.*$/, "")}#${params.toString()}`;
 }
 

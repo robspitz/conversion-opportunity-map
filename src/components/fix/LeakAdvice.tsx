@@ -3,6 +3,7 @@ import { formatMoney, type Analysis, type CurrencySymbol, type FunnelInput } fro
 import { partGapScenario, partRetentionGapScenario, testPlan } from "@/engine/experiment";
 
 import { ExperimentList } from "./ExperimentList";
+import { AcquisitionWarning } from "@/components/AcquisitionWarning";
 
 export type LeakTarget = { kind: "step"; index: number } | { kind: "retention" };
 
@@ -32,6 +33,8 @@ export function LeakAdvice({
         metric={`${step.fromName} to ${step.toName} conversion`}
         currentRate={step.rate}
         targetRate={step.target}
+        monthlyVisitors={step.usersIn}
+        revenuePerCustomer={input.revenueModel === "recurring" ? input.revenuePerCustomer : null}
         quarterLine={
           quarter
             ? `Closing a quarter of this gap is worth about ${formatMoney(quarter.monthlyUplift, currency)} a month.`
@@ -48,6 +51,8 @@ export function LeakAdvice({
         metric="Monthly customer retention"
         currentRate={input.retention}
         targetRate={input.retentionTarget}
+        monthlyVisitors={analysis.customers}
+        revenuePerCustomer={input.revenueModel === "recurring" ? input.revenuePerCustomer : null}
         quarterLine={
           quarter
             ? `Closing a quarter of this gap is worth about ${formatMoney(quarter.twelveMonthUplift, currency)} over 12 months.`
@@ -60,6 +65,7 @@ export function LeakAdvice({
 
   return (
     <>
+      <AcquisitionWarning input={input} costPerCustomer={analysis.costPerCustomer} currency={currency} />
       <section>
         <h3 className="font-display text-base font-semibold">Possible causes</h3>
         <p className="text-xs text-muted-foreground">

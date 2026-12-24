@@ -2,6 +2,7 @@ import { Droplets } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { trafficSentence } from "@/components/engine/Results";
+import { AcquisitionWarning } from "@/components/AcquisitionWarning";
 import { testLine } from "@/components/fix/ExperimentList";
 import { CATEGORY_LABELS } from "@/components/fix/PriorityPanel";
 import { CAUSES } from "@/data/causes";
@@ -185,6 +186,10 @@ export function DiagnosisView({
           <p>Nothing to compare with traffic yet.</p>
         )}
       </Block>
+
+      {!percentOnly ? (
+        <AcquisitionWarning input={input} costPerCustomer={analysis.costPerCustomer} currency={currency} />
+      ) : null}
 
       <Block title="Top three actions">
         {actions.length === 0 ? (

@@ -609,7 +609,7 @@ export function PipeSystem({
               type="button"
               onClick={() => onOpen({ kind: "step", index: unit.index })}
               aria-label={`Details: ${step.fromName} to ${step.toName}`}
-              className="absolute cursor-pointer rounded-md text-left outline-offset-[-2px] transition-colors hover:bg-surface/40 focus-visible:outline-2 focus-visible:outline-mint"
+              className="absolute min-h-11 min-w-11 cursor-pointer rounded-md text-left outline-offset-[-2px] transition-colors hover:bg-surface/40 focus-visible:outline-2 focus-visible:outline-mint"
               style={
                 horizontal
                   ? { left: unit.a0, top: 0, width: layout.unitLength, height: layout.height }
@@ -754,7 +754,7 @@ export function PipeSystem({
           type="button"
           onClick={() => onOpen({ kind: "retention" })}
           aria-label={recurring ? "Details: retention" : "Details: after the sale"}
-          className="absolute flex cursor-pointer flex-col items-stretch justify-start rounded-lg p-3.5 pt-9 text-left outline-offset-[-2px] transition-colors hover:bg-surface/40 focus-visible:outline-2 focus-visible:outline-mint"
+          className="absolute flex min-h-11 min-w-11 cursor-pointer flex-col items-stretch justify-start rounded-lg p-3.5 pt-9 text-left outline-offset-[-2px] transition-colors hover:bg-surface/40 focus-visible:outline-2 focus-visible:outline-mint"
           style={{ left: tank.x, top: tank.y, width: tank.w, height: tank.h }}
         >
           <span className="block truncate font-display text-xl font-semibold leading-tight">

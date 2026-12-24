@@ -10,7 +10,7 @@ export function SiteFooter() {
   return (
     <footer className="mt-16 border-t border-border py-6 text-sm text-muted-foreground print:hidden">
       <p className="mb-2">
-        A practical tool for finding and fixing the things stopping your business from growing.
+        Find the leak. Calculate the opportunity. Fix what matters.
       </p>
       <p>
         {PORTFOLIO_URL ? (

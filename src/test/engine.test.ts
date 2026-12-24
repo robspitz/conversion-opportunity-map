@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { SAMPLE_FORM, SAMPLE_INPUT } from "@/data/sample";
+import { acquisitionEconomics } from "@/engine/acquisition";
 import {
   analyse,
   chainCustomers,
@@ -20,6 +21,37 @@ import {
 } from "@/engine";
 
 const clone = (): FunnelInput => structuredClone(SAMPLE_INPUT);
+
+describe("acquisition cost versus lifetime revenue", () => {
+  it("flags the sample: CAC $667 exceeds about $500 lifetime revenue at 10% churn", () => {
+    const result = acquisitionEconomics(SAMPLE_INPUT, analyse(SAMPLE_INPUT).costPerCustomer);
+    expect(result?.churn).toBeCloseTo(0.1, 12);
+    expect(result?.lifetimeRevenue).toBeCloseTo(500, 12);
+    expect(result?.costPerCustomer).toBeCloseTo(80000 / 120, 12);
+    expect(result?.exceedsLifetimeRevenue).toBe(true);
+  });
+
+  it("flags only cost above lifetime revenue, not equal or below", () => {
+    const input = { ...SAMPLE_INPUT, retention: 0.5 };
+    expect(acquisitionEconomics(input, 101)?.exceedsLifetimeRevenue).toBe(true);
+    expect(acquisitionEconomics(input, 100)?.exceedsLifetimeRevenue).toBe(false);
+    expect(acquisitionEconomics(input, 99)?.exceedsLifetimeRevenue).toBe(false);
+  });
+
+  it("does not invent lifetime revenue with missing retention, no churn or one-off revenue", () => {
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, retention: null }, 667)).toBeNull();
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, retention: 1 }, 667)).toBeNull();
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, revenueModel: "one-off" }, 667)).toBeNull();
+    expect(acquisitionEconomics(SAMPLE_INPUT, null)).toBeNull();
+    expect(acquisitionEconomics(SAMPLE_INPUT, Infinity)).toBeNull();
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, retention: NaN }, 667)).toBeNull();
+  });
+
+  it("handles 100% churn as one month's revenue", () => {
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, retention: 0 }, 51)?.lifetimeRevenue).toBe(50);
+    expect(acquisitionEconomics({ ...SAMPLE_INPUT, retention: 0 }, 51)?.exceedsLifetimeRevenue).toBe(true);
+  });
+});
 
 /** Every number anywhere in a result must be finite: never NaN or Infinity. */
 function expectAllFinite(value: unknown, path = "result"): void {

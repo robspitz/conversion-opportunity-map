@@ -51,6 +51,8 @@ export function ExperimentList({
   metric,
   currentRate,
   targetRate,
+  monthlyVisitors,
+  revenuePerCustomer,
   quarterLine,
   plan,
 }: {
@@ -59,6 +61,8 @@ export function ExperimentList({
   metric: string;
   currentRate: number;
   targetRate: number;
+  monthlyVisitors: number;
+  revenuePerCustomer: number | null;
   /** What closing a quarter of the gap is worth. Never a predicted impact. */
   quarterLine: string | null;
   /** Null for retention, where a 50/50 test guide doesn't apply. */
@@ -73,7 +77,7 @@ export function ExperimentList({
       <h3 className="font-display text-base font-semibold">Experiments to try</h3>
       <ul className="mt-1 divide-y divide-border">
         {EXPERIMENTS.filter((experiment) => experiment.type === type).map((experiment) => {
-          const brief: ExperimentBrief = { experiment, metric, currentRate, targetRate };
+          const brief: ExperimentBrief = { experiment, metric, currentRate, targetRate, monthlyVisitors, revenuePerCustomer };
           const url = worthItUrl(WORTH_IT_URL, brief);
           const text = experimentText(brief, line ? `Can you test it? ${line}` : null);
           return (
@@ -151,7 +155,9 @@ export function ExperimentList({
         {plan
           ? "The test length is a rough planning guide at 80% power and 5% significance. It assumes the full gap is closed, so smaller effects need more time. "
           : ""}
-        "Is it worth it?" sends the experiment name, metric and the two rates. No revenue figures.
+        "Is it worth it?" sends the experiment name, metric, two rates and monthly traffic entering
+        this step, plus monthly revenue per customer when known. No other revenue or spend figures.
+        Copy experiment includes no revenue figures.
       </p>
     </section>
   );
