@@ -930,10 +930,10 @@ export function PipeSystem({
           <p
             className="pointer-events-none absolute text-xs text-muted-foreground"
             style={{
-              left: Math.min(layout.drain.x - 70, layout.width - 144),
-              width: 140,
-              top: layout.drain.y + layout.drain.len + 6,
-              textAlign: "center",
+              left: Math.min(layout.drain.x + 16 - 130, layout.width - 134),
+              width: 130,
+              top: layout.drain.y + layout.drain.len + 8,
+              textAlign: "right",
             }}
           >
             {formatPercent(1 - retentionNow)} leave each month

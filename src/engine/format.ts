@@ -29,3 +29,14 @@ export function formatRateDigits(fraction: number | null | undefined, maxDecimal
   if (!usable(fraction)) return "";
   return String(Number((fraction * 100).toFixed(maxDecimals)));
 }
+
+/** What a customer pays: whole amounts without pennies, anything else with two decimals. */
+export function formatPrice(value: number | null | undefined, symbol: string): string {
+  if (!usable(value)) return DASH;
+  return formatMoney(value, symbol, Number.isInteger(value) ? 0 : 2);
+}
+
+/** A rate rounded for a share link, so a precise ratio can't hint at the counts behind it. */
+export function shareRate(fraction: number): number {
+  return Number.isFinite(fraction) ? Number(Math.min(1, Math.max(0, fraction)).toFixed(4)) : 0;
+}

@@ -25,7 +25,7 @@ const TWELVE_MONTH_LABEL = "12-month value of customers won over the next year";
 
 export function trafficSentence(
   traffic: TrafficEquivalent | null,
-  currency: CurrencySymbol,
+  currency: string,
 ): string | null {
   if (!traffic || traffic.share === null || traffic.extraVisitors === null) return null;
   const lead = `Fixing this is like buying ${formatPercent(traffic.share, 0)} more traffic (${formatNumber(traffic.extraVisitors)} extra visitors a month).`;

@@ -110,8 +110,10 @@ export function buildLayout(width: number, analysis: Analysis): PipeLayout {
     units,
     profile,
     tank,
-    drain: { x: tank.x + tank.w * 0.8, y: tank.y + tank.h, half: 6, len: 38 },
-    tankCrack: { x0: tank.x + tank.w * 0.12, x1: tank.x + tank.w * 0.5, y: tank.y + tank.h },
+    // The drain sits at the far right and the crack at the far left, so the spray
+    // never crowds the drain's label.
+    drain: { x: tank.x + tank.w * 0.88, y: tank.y + tank.h, half: 6, len: 38 },
+    tankCrack: { x0: tank.x + tank.w * 0.07, x1: tank.x + tank.w * 0.36, y: tank.y + tank.h },
   };
 }
 

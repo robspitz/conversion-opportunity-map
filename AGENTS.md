@@ -37,4 +37,4 @@ use the editor.
 - Site-wide URLs live together in `src/config.ts`; editable content (sample data, later experiments and copy tables) lives in `src/data/`, separate from interface code.
 - No backend: everything runs in the browser and entered figures are never sent anywhere.
 - Journey logic that is not maths (quick-diagnosis answers, local-storage saving) lives in `src/journey/` as pure helpers; shared screen state lives in `src/hooks/use-workspace.ts`. Why: screens stay thin and the rules stay testable.
-- The app is one route with a screen state, not separate pages, and nothing entered goes in the URL. Why: figures must never leave the browser.
+- The app is one route with a screen state, not separate pages. The only thing that ever goes in the URL is a share link built by `src/journey/share.ts`, which puts rates, stage names, step types and the currency symbol after the `#` - never counts, revenue or spend. Why: figures must never leave the browser.

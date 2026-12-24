@@ -196,6 +196,9 @@ export function Workbench({ workspace }: { workspace: Workspace }) {
   return (
     <div className="mx-auto max-w-[1280px] px-4 pb-10 pt-5 sm:px-6">
       <JourneyHeader>
+        <Button type="button" className="h-11" onClick={() => workspace.setScreen("diagnosis")}>
+          Diagnosis
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -401,6 +404,22 @@ export function Workbench({ workspace }: { workspace: Workspace }) {
       <Sprint workspace={workspace} onChange={() => setShowBefore(false)} />
 
       <LeakDetails workspace={workspace} onShowOnPipes={setDetail} />
+
+      <section aria-labelledby="diagnosis-cta" className="mt-10 max-w-3xl border-l-4 border-brass pl-4">
+        <h2 id="diagnosis-cta" className="font-display text-2xl font-semibold">
+          Ready for the verdict?
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          One screen: your diagnosis, what to do first, and ways to share it without your revenue.
+        </p>
+        <Button
+          type="button"
+          className="mt-3 h-11"
+          onClick={() => workspace.setScreen("diagnosis")}
+        >
+          See my diagnosis
+        </Button>
+      </section>
 
       <ScenarioCompare workspace={workspace} />
 

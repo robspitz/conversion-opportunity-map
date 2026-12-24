@@ -20,7 +20,7 @@ export function testLine(plan: TestPlan | null): string | null {
   return `About ${formatNumber(plan.days)} days for a 50/50 test, with about ${formatNumber(plan.usersPerVersion)} users in each version.`;
 }
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
     return true;

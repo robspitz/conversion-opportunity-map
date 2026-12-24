@@ -8,7 +8,10 @@ export function SiteFooter() {
   ].filter((product) => product.url !== "");
 
   return (
-    <footer className="mt-16 border-t border-border py-6 text-sm text-muted-foreground">
+    <footer className="mt-16 border-t border-border py-6 text-sm text-muted-foreground print:hidden">
+      <p className="mb-2">
+        A practical tool for finding and fixing the things stopping your business from growing.
+      </p>
       <p>
         {PORTFOLIO_URL ? (
           <a className="underline" href={PORTFOLIO_URL}>

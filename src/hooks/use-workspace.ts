@@ -21,7 +21,7 @@ import {
   type SavedScenario,
 } from "@/journey/storage";
 
-export type Screen = "opening" | "quiz" | "workbench";
+export type Screen = "opening" | "quiz" | "workbench" | "diagnosis";
 
 const percentText = (fraction: number) => String(Math.round(fraction * 10000) / 100);
 
